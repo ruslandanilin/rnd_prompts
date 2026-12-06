@@ -48,6 +48,7 @@ ELEVEN_CITATIONS = (
 
 EXPECTED_SKILLS = (
     "orchestrate",
+    "system-design-first",
     "council-design",
     "best-of-n",
     "red-green-verify",
@@ -88,6 +89,7 @@ REQUIRED_PROMPT_HEADINGS = (
     "Expected Output",
 )
 STANDALONE_PROMPTS = (
+    "system-design-first.md",
     "deslop-multi-family-review.md",
     "red-green-preloop.md",
     "goated-prompts-extractor.md",

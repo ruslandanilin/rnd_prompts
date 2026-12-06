@@ -19,6 +19,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 EXPECTED_SKILLS = (
     "orchestrate",
+    "system-design-first",
     "council-design",
     "best-of-n",
     "red-green-verify",
@@ -26,6 +27,7 @@ EXPECTED_SKILLS = (
     "goated-prompts",
 )
 USER_INVOKED_SKILLS = frozenset({
+    "system-design-first",
     "council-design",
     "best-of-n",
     "deslop-review",
@@ -44,11 +46,13 @@ EXPECTED_AGENTS = (
 
 EXPECTED_PROMPTS = (
     "orchestration-patterns.md",
+    "system-design-first.md",
     "deslop-multi-family-review.md",
     "red-green-preloop.md",
     "goated-prompts-extractor.md",
 )
 STANDALONE_PROMPTS = (
+    "system-design-first.md",
     "deslop-multi-family-review.md",
     "red-green-preloop.md",
     "goated-prompts-extractor.md",

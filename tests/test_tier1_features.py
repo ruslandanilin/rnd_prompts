@@ -339,6 +339,7 @@ class TestTier1Feature4StandalonePrompts(unittest.TestCase):
 
     PROMPT_FILES = (
         "orchestration-patterns.md",
+        "system-design-first.md",
         "deslop-multi-family-review.md",
         "red-green-preloop.md",
         "goated-prompts-extractor.md",
@@ -446,6 +447,27 @@ class TestTier1Feature4StandalonePrompts(unittest.TestCase):
             re.compile(r"(user[- ]supplied|pasted|provided|explicit\s+(?:runtime\s+)?consent)", re.IGNORECASE),
         )
 
+    def test_T1_F4_07_system_design_first_prompt_content(self) -> None:
+        text = self._read_prompt("system-design-first.md")
+        self.assertRegex(text, re.compile(r"/plan", re.IGNORECASE))
+        self.assertRegex(text, re.compile(r"/grill-me", re.IGNORECASE))
+        self.assertRegex(text, re.compile(r"read[- ]only", re.IGNORECASE))
+        self.assertRegex(text, re.compile(r"inspect.*existing\s+codebase\s+first", re.IGNORECASE | re.DOTALL))
+        for axis in (
+            r"architecture\s+boundaries",
+            r"data\s+flow",
+            r"trade[- ]?offs",
+            r"failure\s+modes",
+            r"non[- ]goals",
+            r"step[- ]by[- ]step\s+.*plan",
+            r"verification\s+criteria",
+        ):
+            self.assertRegex(
+                text,
+                re.compile(axis, re.IGNORECASE),
+                "prompts/system-design-first.md missing {0}".format(axis),
+            )
+
 
 class TestTier1Feature5OrchestrationSkills(unittest.TestCase):
     """Feature 5: Orchestration Skills (orchestrate, council-design, best-of-n)."""
@@ -456,6 +478,7 @@ class TestTier1Feature5OrchestrationSkills(unittest.TestCase):
         expected = (
             skills_dir / "orchestrate" / "SKILL.md",
             skills_dir / "orchestrate" / "references" / "antigravity-primitives.md",
+            skills_dir / "system-design-first" / "SKILL.md",
             skills_dir / "council-design" / "SKILL.md",
             skills_dir / "best-of-n" / "SKILL.md",
             skills_dir / "best-of-n" / "resources" / "best_of_n_workflow.py",
@@ -476,6 +499,7 @@ class TestTier1Feature5OrchestrationSkills(unittest.TestCase):
         text = h.require_file_text(self, skills_dir / "orchestrate" / "SKILL.md")
         self.assertIn("references/antigravity-primitives.md", text)
         for cmd in (
+            "/system-design-first",
             "/council-design",
             "/best-of-n",
             "/red-green-verify",
@@ -590,6 +614,31 @@ class TestTier1Feature5OrchestrationSkills(unittest.TestCase):
             re.compile(r"(eval|score|test)", re.IGNORECASE),
             "best_of_n_workflow.py missing eval/score/test logic identifiers",
         )
+
+    def test_T1_F5_07_system_design_first_plan_and_grill_me(self) -> None:
+        root = h.get_target_root()
+        skills_dir = h.require_skills_dir(self, root)
+        text = h.require_file_text(self, skills_dir / "system-design-first" / "SKILL.md")
+        self.assertRegex(text, re.compile(r"/plan", re.IGNORECASE))
+        self.assertRegex(text, re.compile(r"/grill-me", re.IGNORECASE))
+        self.assertRegex(text, re.compile(r"read[- ]only", re.IGNORECASE))
+        self.assertRegex(text, re.compile(r"inspect.*existing\s+codebase\s+first", re.IGNORECASE | re.DOTALL))
+        self.assertRegex(text, re.compile(r"recommended\s+answer", re.IGNORECASE))
+        self.assertRegex(text, re.compile(r"rounds?", re.IGNORECASE))
+        for axis in (
+            r"architecture\s+boundaries",
+            r"data\s+flow",
+            r"trade[- ]?offs",
+            r"failure\s+modes",
+            r"non[- ]goals",
+            r"step[- ]by[- ]step.*plan",
+            r"verification\s+criteria",
+        ):
+            self.assertRegex(
+                text,
+                re.compile(axis, re.IGNORECASE),
+                "skills/system-design-first/SKILL.md missing {0}".format(axis),
+            )
 
 
 class TestTier1Feature6DailySkillsAndAgents(unittest.TestCase):

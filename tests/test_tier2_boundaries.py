@@ -318,6 +318,7 @@ class TestTier2Feature4Boundaries(unittest.TestCase):
 
     PROMPT_FILES = (
         "orchestration-patterns.md",
+        "system-design-first.md",
         "deslop-multi-family-review.md",
         "red-green-preloop.md",
         "goated-prompts-extractor.md",
@@ -545,7 +546,7 @@ class TestTier2Feature4Boundaries(unittest.TestCase):
 class TestTier2Feature5Boundaries(unittest.TestCase):
     """Feature 5 Boundaries (orchestrate, council-design, best-of-n)."""
 
-    SKILLS = ("orchestrate", "council-design", "best-of-n")
+    SKILLS = ("orchestrate", "system-design-first", "council-design", "best-of-n")
 
     def _skill_path(self, skill_name: str) -> Path:
         skills_dir = h.require_skills_dir(self, h.get_target_root())
@@ -605,7 +606,7 @@ class TestTier2Feature5Boundaries(unittest.TestCase):
                     bool,
                     "{0}/SKILL.md 'disable-model-invocation' must be boolean".format(skill),
                 )
-            if skill in ("council-design", "best-of-n"):
+            if skill in ("council-design", "best-of-n", "system-design-first"):
                 self.assertIs(
                     data.get("disable-model-invocation"),
                     True,

@@ -1,6 +1,12 @@
 # RnD Orchestration Kit (`rnd-orchestration-kit`)
 
-A standalone, self-contained Antigravity prompts, skills, and read-only subagents package synthesizing Google Cloud's research-backed agent orchestration patterns with three daily-workflow capabilities: **Deslop + Multi-Family Coordinated Review**, **Red-Green Verification-Before-Implementation Pre-Loop**, and a history-free **Goated Prompts** extractor.
+## TL;DR — Executive Summary
+
+**RnD Orchestration Kit** is a standalone, opt-in library of prompts, Antigravity slash skills, and read-only subagents designed to improve AI-assisted engineering quality while avoiding unnecessary multi-agent token and coordination overhead.
+
+- **Intent:** Turn Google Cloud's 5 research-backed orchestration patterns (and 11 empirical studies) into practical daily workflows—defaulting to a single thread and escalating to multi-agent patterns only when they measurably pay off.
+- **Goals:** Prevent architectural drift before coding (`/system-design-first`), eliminate self-review bias with deterministic failing seam checks (`/red-green-verify`), collapse AI code bloat via multi-family ROI-triaged reviews (`/deslop-review`), and distill personal prompt craft strictly from user-supplied inputs (`/goated-prompts`).
+- **Adoption:** Zero-install copy-paste (`prompts/`), per-workspace skills (`skills/`), or optional plugin install (`plugin.json`)—backed by an offline validator and 5-tier E2E test suite.
 
 > **Global Isolation Guarantee:** Nothing in this package is auto-installed globally; it **never modifies** `~/.agents/skills/` or `~/.gemini/` and **never** automatically scans or exports local conversation history.
 
@@ -34,6 +40,7 @@ Default to **Single Thread**. Escalate only when a task satisfies the pattern pr
 | Situation / Goal | Use | Antigravity Primitives & Fallback |
 |---|---|---|
 | Simple, single-file, or tightly sequential task | **Single Thread** | Built-in agent; run `/plan /grill-me` first if requirements are fuzzy |
+| Unsettled boundaries, data flow, failure modes, or non-goals | `/system-design-first` | User-invoked (`/system-design-first`) read-only Plan + Grill-Me design interview before coding (stackable with `/plan /grill-me`) |
 | Unsure which pattern fits or setting up multi-step work | `/orchestrate` | Model-invoked router mapping to `/swarm`, `/run-workflow`, `invoke_subagent`, `/boost`, `/teamwork`, or `/` skills |
 | Bug fix, behavioral feature, or contract needing an oracle | `/red-green-verify` | Model-invoked pre-loop; pairs with [`independent-verifier`](agents/independent-verifier.md) (fresh-thread fallback on single-family plans) |
 | PR hardening, architectural awkwardness, or LOC bloat | `/deslop-review` | User-invoked (`/deslop-review`) using [`deslop-simplifier`](agents/deslop-simplifier.md) + [`review-reconciler`](agents/review-reconciler.md) across model families (or fresh orthogonal lenses) |
@@ -51,6 +58,7 @@ Default to **Single Thread**. Escalate only when a task satisfies the pattern pr
 | Slash Command | File | Mode & Companion Files |
 |---|---|---|
 | `/orchestrate` | [`skills/orchestrate/SKILL.md`](skills/orchestrate/SKILL.md) | Model-invoked pattern router; [`skills/orchestrate/references/antigravity-primitives.md`](skills/orchestrate/references/antigravity-primitives.md) |
+| `/system-design-first` | [`skills/system-design-first/SKILL.md`](skills/system-design-first/SKILL.md) | User-invoked (`disable-model-invocation: true`) read-only Plan + Grill-Me pre-code system design & plan |
 | `/council-design` | [`skills/council-design/SKILL.md`](skills/council-design/SKILL.md) | User-invoked (`disable-model-invocation: true`) Pattern 4 + Pattern 6 Blind Council |
 | `/best-of-n` | [`skills/best-of-n/SKILL.md`](skills/best-of-n/SKILL.md) | User-invoked (`disable-model-invocation: true`); [`skills/best-of-n/resources/best_of_n_workflow.py`](skills/best-of-n/resources/best_of_n_workflow.py) |
 | `/red-green-verify` | [`skills/red-green-verify/SKILL.md`](skills/red-green-verify/SKILL.md) | Model-invoked Red-Green pre-loop; [`skills/red-green-verify/references/verification-seams.md`](skills/red-green-verify/references/verification-seams.md) |
@@ -59,6 +67,8 @@ Default to **Single Thread**. Escalate only when a task satisfies the pattern pr
 
 ### Standalone Prompts (`prompts/`)
 - [`prompts/orchestration-patterns.md`](prompts/orchestration-patterns.md) — Copy-paste templates for Pattern 0 (Single Thread) and Patterns 1–7.
+- [`prompts/simplified-prompts.md`](prompts/simplified-prompts.md) — Concise quick-copy prompts extract (System Design First, Patterns 1–5 from Google Cloud's X article, and Bonus: Simplify & Collapse Complexity).
+- [`prompts/system-design-first.md`](prompts/system-design-first.md) — Standalone read-only Plan + Grill-Me pre-code system design interview & plan prompt.
 - [`prompts/deslop-multi-family-review.md`](prompts/deslop-multi-family-review.md) — Standalone deslop/simplification review + multi-family ROI reconciliation prompt.
 - [`prompts/red-green-preloop.md`](prompts/red-green-preloop.md) — Standalone Phase A (Red) + Phase B (Green) verification-before-implementation prompt.
 - [`prompts/goated-prompts-extractor.md`](prompts/goated-prompts-extractor.md) — Standalone reusable, history-free prompt-pattern extractor.

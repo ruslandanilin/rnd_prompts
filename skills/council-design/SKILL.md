@@ -15,7 +15,7 @@ Use Pattern 4 for high-leverage, open-ended decisions without a **deterministic*
    > User ask verbatim: "<exact user prompt and constraints>"
    ```
 2. List **read-only** context pointers (existing files, interfaces, target constraints) without paraphrasing user intent.
-3. If success criteria or scope are still unclear, pause and recommend `/plan /grill-me` before convening the council.
+3. If success criteria, boundaries, or scope are still unclear, pause and recommend `/system-design-first` (or `/plan /grill-me`) before convening the council.
 
 **Completion criterion:** The **verbatim** user ask block and **read-only** context pointers are fixed before any proposer starts.
 

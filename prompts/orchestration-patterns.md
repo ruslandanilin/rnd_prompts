@@ -37,7 +37,7 @@ Copy any template below directly into the **Antigravity App** or **Antigravity C
 
 ### Antigravity Invocation
 - Run directly in your main Antigravity chat thread (optionally select the `Orchestrator` model mode for an in-thread planner/executor split).
-- If requirements have open trade-offs, prefix with `/plan /grill-me [TASK_GOAL]` before editing.
+- If requirements have open trade-offs, run [`/system-design-first`](../skills/system-design-first/SKILL.md) ([`prompts/system-design-first.md`](system-design-first.md)) or prefix with `/plan /grill-me [TASK_GOAL]` before editing.
 
 ### Model-Family Roles
 - **Single Executor (`Builder Family` or `Orchestrator`):** Handles planning, implementation, and running `[VERIFY_CMD]` in one thread.
@@ -207,7 +207,7 @@ Score every finished attempt strictly by running `[EVAL_CMD]` in its worktree. R
 ### Antigravity Invocation
 - **Option A (Package Skill — Recommended):** `/council-design [DESIGN_QUESTION]` ([`skills/council-design/SKILL.md`](../skills/council-design/SKILL.md)).
 - **Option B (`/swarm`):** Check live models via `swarm{action:"models"}` and explicitly instruct distinct models for proposers and judges.
-- **Pre-Design Clarification:** Run `/plan /grill-me [DESIGN_QUESTION]` first if requirements themselves are unclear.
+- **Pre-Design Clarification:** Run [`/system-design-first`](../skills/system-design-first/SKILL.md) ([`prompts/system-design-first.md`](system-design-first.md)) or `/plan /grill-me [DESIGN_QUESTION]` first if requirements themselves are unclear.
 
 ### Model-Family Roles
 - **`Council Members A, B, C` (`[COUNCIL_FAMILIES]`):** Generate independent designs in isolated read-only threads.
@@ -343,7 +343,7 @@ Stage 2 (Coordinator Reconciliation): Dispatch agents/review-reconciler.md to cl
 
 ### Antigravity Invocation
 - Staged execution combining package skills and prompts:
-  - **Stage 1 (Design):** `/plan /grill-me` → [`/council-design`](../skills/council-design/SKILL.md) (Pattern 4 + Pattern 6).
+  - **Stage 1 (Design):** [`/system-design-first`](../skills/system-design-first/SKILL.md) / `/plan /grill-me` → [`/council-design`](../skills/council-design/SKILL.md) (Pattern 4 + Pattern 6).
   - **Stage 2 (Verified Build):** [`/red-green-verify`](../skills/red-green-verify/SKILL.md) ([`prompts/red-green-preloop.md`](red-green-preloop.md)) → `/swarm` or Builder + [`agents/independent-verifier.md`](../agents/independent-verifier.md) (or `/teamwork` on paid plans for multi-day milestone projects).
   - **Stage 3 (Deslop & Hardening):** [`/deslop-review`](../skills/deslop-review/SKILL.md) ([`prompts/deslop-multi-family-review.md`](deslop-multi-family-review.md)) with [`agents/deslop-simplifier.md`](../agents/deslop-simplifier.md) and [`agents/review-reconciler.md`](../agents/review-reconciler.md).
 

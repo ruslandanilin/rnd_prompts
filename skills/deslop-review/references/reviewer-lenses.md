@@ -42,15 +42,29 @@ Cap each lens report at **< 400 words** (or output `NO_FINDINGS` if clean). Unci
 3. **`Severity`:** `Blocker` (bug, security flaw, data loss, broken spec) | `Major` (clear bloat, awkward seam, or missing critical check) | `Minor` (localized cleanup).
 4. **`Proposed Action`:** Concrete minimal change (`inline fn X into Y`, `delete unused flag Z`, `add empty-input guard`).
 
-## 4. Worth-Doing ROI Triage & Conflict Resolution
+## 4. Cross-Family Peer Push-Back Protocol (`/swarm` Mode, Max 2 Rounds)
+
+When running in `/swarm` mode with a shared board, insert a bounded peer push-back pass **after** all Stage 1 lenses finish independently (so nobody anchors early) and **before** Stage 2/3 reconciliation. *(Skip in one-shot `invoke_subagent` / `/run-workflow` fallbacks or when all lenses return `NO_FINDINGS`.)*
+
+- **Cross-lens challenge matrix:**
+  - **Lens 1 (`deslop`) → Lens 2 (`arch`):** Push back when proposed structural refactors add layers, indirection, or scope without clear net complexity reduction.
+  - **Lens 2 (`arch`) → Lens 1 (`deslop`):** Push back when proposed inlining or deletions create awkward coupling, shotgun surgery, or violate public seams / repo grain.
+  - **Lens 3 (`edges`) & Lens 4 (`security-tests`) → Lenses 1 & 2:** Stress-test every proposed edit for unsafe cuts (dropped boundary/error/security checks, weakened behavioral assertions), over-DRYing unrelated concepts, and low-ROI churn.
+- **Concrete challenge targets (no polite rubber-stamping):**
+  1. **Fake simplification:** Moving complexity elsewhere, over-DRYing unrelated branches, or adding new abstractions.
+  2. **Unsafe cuts:** Weakening invariants, error context, public contracts, security boundaries, or real seam tests.
+  3. **Low-ROI churn:** Cosmetic preferences or large blast radius for marginal clarity gain.
+- **Forced terminal states (hard cap: 2 rounds max):** Every challenged author replies once referencing `#seq` to **`concede`** (withdraw), **`refine`** (adjust to preserve invariants), or record **`unresolved dissent`** (crisp trade-off for human/reconciler decision), then posts `[pushback-done]`.
+
+## 5. Worth-Doing ROI Triage & Conflict Resolution
 
 ### Worth-Doing ROI Triage Rubric
 
 | Bucket | Criteria | Action |
 |---|---|---|
-| **Worth Doing Now** | Fixes a verified `Blocker` (correctness, security, spec gap, test integrity), OR removes dead code / collapses clear bloat (`Speculative Generality`, `Middle Man`, overwrought test) with **low regression risk** and **high clarity gain** inside the current diff. | Include in ordered edit plan. |
+| **Worth Doing Now** | Fixes a verified `Blocker` (correctness, security, spec gap, test integrity), OR removes dead code / collapses clear bloat (`Speculative Generality`, `Middle Man`, overwrought test) with **low regression risk** and **high clarity gain** inside the current diff (including proposals sharpened via peer push-back). | Include in ordered edit plan. |
 | **Defer** | Valid structural improvement (e.g., splitting a module for `Divergent Change`) whose blast radius exceeds the current task or lacks seam test coverage. | Record with rationale and follow-up scope; do not expand current diff. |
-| **Skip / Churn** | Pure naming/style preference, speculative abstraction for 1 caller, theoretical edge case ruled out by caller invariants, or net-LOC-increasing refactor with negligible clarity gain. | Reject explicitly so later rounds do not re-raise it. |
+| **Skip / Churn** | Proposals withdrawn/rejected in peer push-back, pure naming/style preference, speculative abstraction for 1 caller, theoretical edge case ruled out by caller invariants, or net-LOC-increasing refactor with negligible clarity gain. | Reject explicitly (with push-back rationale) so later rounds do not re-raise it. |
 
 ### Inter-Lens Conflict Resolution & Dissent Preservation
 

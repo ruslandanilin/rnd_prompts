@@ -3,18 +3,18 @@ name: orchestrate
 description: >-
   Select an agent orchestration pattern across Single Thread, Builder+Verifier,
   Parallel Lanes, Best-of-N, Blind Council, Team of Reviewers, or Super Team,
-  and route to specialized skills (/red-green-verify, /deslop-review,
-  /council-design, /best-of-n, /goated-prompts) or Antigravity primitives
-  (/swarm, /run-workflow, invoke_subagent, /plan /grill-me, /boost, /teamwork).
-  Use when decomposing complex work, choosing single-agent vs multi-agent
-  execution, or enforcing verbatim handoffs. Don't use for single-file edits,
-  straightforward questions, or when a specific slash command like /swarm,
-  /boost, /council-design, or /best-of-n is already invoked.
+  and route to specialized skills (/system-design-first, /red-green-verify,
+  /deslop-review, /council-design, /best-of-n, /goated-prompts) or Antigravity
+  primitives (/swarm, /run-workflow, invoke_subagent, /plan /grill-me, /boost,
+  /teamwork). Use when decomposing complex work, choosing single-agent vs
+  multi-agent execution, or enforcing verbatim handoffs. Don't use for
+  single-file edits, straightforward questions, or when a specific slash command
+  like /swarm, /boost, /council-design, or /best-of-n is already invoked.
 ---
 
 # Orchestrate
 
-Default to **Single Thread**. Escalate to multi-agent orchestration only when the task satisfies a pattern's structural precondition, because extra agents add coordination and token overhead. When requirements or trade-offs are still unformed, route to **`/plan /grill-me`** before delegating.
+Default to **Single Thread**. Escalate to multi-agent orchestration only when the task satisfies a pattern's structural precondition, because extra agents add coordination and token overhead. When requirements, boundaries, or trade-offs are still unformed, route to **`/system-design-first`** (or **`/plan /grill-me`**) before delegating.
 
 ## Step 1 — Select Pattern (Single Thread vs Patterns 1–7)
 
@@ -50,6 +50,7 @@ Antigravity separates **model-invoked / built-in tools** (run directly) from **u
 | Need | Target | Execution Mode |
 |---|---|---|
 | Clarify open requirements before work | `/plan /grill-me <verbatim task>` | Built-in interview + plan (all plans) |
+| Read-only system design interview + plan before code | `/system-design-first <verbatim task>` | User-invoked skill (emit ready-to-run command) |
 | Lock **deterministic** failing test + **read-only** verifier | `/red-green-verify` | Model-invoked skill (invoke directly) |
 | **Disjoint** multi-file build + `@verifier` | `/swarm` (`workspace:"share"`/`"branch"` + **read-only** `@verifier`) | Built-in swarm (all plans) |
 | Programmatic fan-out, pipelines, or worktree sweeps | `/run-workflow` | Built-in Python 3.8+ DSL (all plans) |

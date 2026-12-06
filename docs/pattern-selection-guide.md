@@ -31,7 +31,7 @@ Faithful to the video/X-article flowchart (`x_flowchart.jpg` at `08:42`), extend
        1. /council-design (Pattern 4+6)       |
        2. /red-green-verify + Pattern 1/2     +-- Simple / localized / tightly sequential?
        3. /deslop-review (Pattern 5 + ROI)    |     --> [ Pattern 0: Single Thread ]
-                                              |         (use /plan /grill-me if ambiguous)
+                                              |         (use /system-design-first or /plan /grill-me if ambiguous)
                                               |
                                               +-- Medium or high-consequence single stream?
                                               |     --> [ Pattern 1: Builder + Verifier ]
@@ -47,7 +47,7 @@ Faithful to the video/X-article flowchart (`x_flowchart.jpg` at `08:42`), extend
                                               |
                                               +-- Difficult + open-ended (no automated test)?
                                                     --> [ Pattern 4: Council of Models ]
-                                                        (/council-design + /plan /grill-me)
+                                                        (/council-design + /system-design-first or /plan /grill-me)
                                    |
                                    v
                     Convergence Gate: Large or high-risk diff?
@@ -89,7 +89,7 @@ All "Hurts vs Single Agent" conditions below trace directly to the empirical stu
 
 | Pattern / Workflow | Built-in Antigravity Primitives | Workspace & Isolation | Notes & Operational Guardrails |
 |---|---|---|---|
-| **Single Thread + Prep** | Default chat, `Orchestrator` model mode (planner+executor split inside one thread), `/plan`, `/grill-me`, stackable `/plan /grill-me <task>`, `/goal`, `/btw`, `/diff`, `/compact`, `/learn` | Default workspace (`inherit`) | Always end prompts with a runnable verification check (`pytest`, `npm test`, `/browser`). |
+| **Single Thread + Prep** | Default chat, `Orchestrator` model mode (planner+executor split inside one thread), `/plan`, `/grill-me`, stackable `/plan /grill-me <task>`, [`/system-design-first`](../skills/system-design-first/SKILL.md), `/goal`, `/btw`, `/diff`, `/compact`, `/learn` | Default workspace (`inherit`) | Always end prompts with a runnable verification check (`pytest`, `npm test`, `/browser`). |
 | **Pattern 1: Builder + Verifier** | `invoke_subagent` targeting [`agents/independent-verifier.md`](../agents/independent-verifier.md), or `/swarm` with `"run @verifier on a different model"` | Verifier runs read-only (`tools: [read_file, run_command, send_message]`; **no** `edit_file` or `write_file`) | Never reuse misspelled tool names in subagent frontmatter (`subagents.md` hang bug). Pass original ask verbatim. |
 | **Pattern 2: Split Lanes** | `/swarm` (all plans, App & CLI) | `workspace: "share"` or `"branch"` for concurrent writers; `"inherit"` for read-only `@verifier` | Pin interface contracts first; assign `1 @verifier per 2–4 workers`; reference board posts via `#seq` numbers. |
 | **Pattern 3: Best of N** | `/run-workflow` (all plans) running `parallel(range(N), lambda i: agent(..., workspace="branch", schema=...))`; `/boost` on paid plans for single hard bugs without custom eval scripts | Isolated Git worktree per attempt (`workspace: "branch"`) | Lock the deterministic eval first via [`/red-green-verify`](../skills/red-green-verify/SKILL.md) so workers cannot weaken tests. |
@@ -131,10 +131,12 @@ On Free or Google AI Plus plans (where only `Gemini 4 Hydrogen` is available) or
 | **Selection Guide** | [`docs/pattern-selection-guide.md`](pattern-selection-guide.md) | Decision flowchart, matrix, Antigravity & model-family mapping |
 | **Workflow Evaluations** | [`docs/workflow-evaluations.md`](workflow-evaluations.md) | Evaluation & integration design for Deslop, Red-Green, Goated Prompts |
 | **Orchestration Prompts** | [`prompts/orchestration-patterns.md`](../prompts/orchestration-patterns.md) | Self-contained templates for Baseline (0) + Patterns 1–7 |
+| **System Design First Prompt** | [`prompts/system-design-first.md`](../prompts/system-design-first.md) | Standalone read-only Plan + Grill-Me pre-code design interview prompt |
 | **Deslop Review Prompt** | [`prompts/deslop-multi-family-review.md`](../prompts/deslop-multi-family-review.md) | Standalone multi-family deslop + ROI reconciliation prompt |
 | **Red-Green Prompt** | [`prompts/red-green-preloop.md`](../prompts/red-green-preloop.md) | Standalone Red verification-before-implementation pre-loop prompt |
 | **Goated Prompts Meta** | [`prompts/goated-prompts-extractor.md`](../prompts/goated-prompts-extractor.md) | Standalone history-free personal prompt extractor |
 | **Orchestrate Router** | [`skills/orchestrate/SKILL.md`](../skills/orchestrate/SKILL.md) | `/orchestrate` (model-invoked router + [`antigravity-primitives.md`](../skills/orchestrate/references/antigravity-primitives.md)) |
+| **System Design First Skill** | [`skills/system-design-first/SKILL.md`](../skills/system-design-first/SKILL.md) | `/system-design-first` (read-only Plan + Grill-Me design interview & plan) |
 | **Council Design Skill** | [`skills/council-design/SKILL.md`](../skills/council-design/SKILL.md) | `/council-design` (Pattern 4 Blind Council + Pattern 6 verbatim pass-through) |
 | **Best-of-N Skill** | [`skills/best-of-n/SKILL.md`](../skills/best-of-n/SKILL.md) | `/best-of-n` (Pattern 3 worktrees + [`best_of_n_workflow.py`](../skills/best-of-n/resources/best_of_n_workflow.py)) |
 | **Red-Green Skill** | [`skills/red-green-verify/SKILL.md`](../skills/red-green-verify/SKILL.md) | `/red-green-verify` (Pre-loop + [`verification-seams.md`](../skills/red-green-verify/references/verification-seams.md)) |
