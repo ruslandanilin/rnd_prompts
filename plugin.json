@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "rnd-orchestration-kit",
+  "displayName": "RnD Orchestration Kit",
+  "version": "0.1.0",
+  "description": "Research-backed Antigravity orchestration kit combining Google Cloud's 7 orchestration patterns (Single Thread through Super Team) with Deslop + Multi-Family Coordinated Review, a Red-Green Verification-Before-Implementation pre-loop, and a history-free Goated Prompts extractor.",
+  "keywords": [
+    "orchestration",
+    "multi-agent",
+    "red-green",
+    "code-review",
+    "deslop",
+    "skills",
+    "prompts"
+  ],
+  "suggestedPrompts": [
+    "Use /orchestrate to pick the right pattern (Single Thread through Super Team) for my task",
+    "Run /red-green-verify to lock a failing seam test before implementing changes",
+    "Run /deslop-review for multi-family simplification and ROI triage on my diff"
+  ]
+}
