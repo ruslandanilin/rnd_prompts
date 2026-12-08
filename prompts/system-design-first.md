@@ -23,9 +23,9 @@ Standalone pre-code design prompt combining Antigravity's `/plan` workflow with 
 
 | Role | Responsibility | Model Assignment | Fallback (Single-Family Plan) |
 |---|---|---|---|
-| **System Designer & Interviewer** | Inspects codebase read-only, runs multi-round Grill-Me interview, drafts design + plan | Main Thread (`Orchestrator` or high-reasoning `Planner Family` e.g. Gemini / Claude) | Active model in a clean read-only `/plan /grill-me` thread |
-| **Optional Multi-Family Council** | Resolves contested open-ended architecture forks via blind scoring ([`/council-design`](../skills/council-design/SKILL.md)) | `Council Members A/B/C` across distinct families | 3 isolated fresh threads with orthogonal architectural priors |
-| **Downstream Builder & Verifier** | Executes approved plan and verifies seams post-approval | `Builder Family` + `Verifier Family != Builder Family` | Fresh isolated read-only subagent |
+| **System Designer & Interviewer** | Inspects codebase read-only, runs multi-round Grill-Me interview, drafts design + plan | Main Thread (`Orchestrator` or **Gemini 4 Neon (XHigh)** `Planner Family`) | Active model in a clean read-only `/plan /grill-me` thread |
+| **Optional Multi-Family Council** | Resolves contested open-ended architecture forks via blind scoring ([`/council-design`](../skills/council-design/SKILL.md)) | Strict cross-family spread (1 seat per vendor): **Gemini 4 Neon (XHigh)** + **Claude Opus (Medium)** *(or High)* + **3rd vendor** e.g. OpenAI when available | 3 isolated fresh threads with orthogonal architectural priors |
+| **Downstream Builder & Verifier** | Executes approved plan and verifies seams post-approval | `Builder Family` (**Gemini 4 Neon (High)** default; **Neon (XHigh)** for complex/security seams) + `Verifier Family != Builder Family` (**Claude Opus (Medium)**) | Fresh isolated read-only subagent |
 
 ## Prompt Template
 

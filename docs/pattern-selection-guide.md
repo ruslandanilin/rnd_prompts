@@ -100,17 +100,32 @@ All "Hurts vs Single Agent" conditions below trace directly to the empirical stu
 
 ---
 
-## Model-Family Roles & Single-Model Fresh-Thread Fallback
+## Model-Family Roles, Prescriptive Defaults & Single-Model Fallback
 
-Because model availability varies by Antigravity plan tier (and model codenames evolve across releases), every multi-model template in this package uses **abstract Model-Family Roles** rather than hardcoded model IDs:
+Because model availability varies by Antigravity plan tier (and model codenames evolve across releases), every multi-model template in this package pairs **abstract Model-Family Roles** with a **Prescriptive Default Profile** resolved live via `swarm{action:"models", all:true}`:
 
-- **`Builder Family`:** Fast frontier coding model executing implementation or lane edits.
-- **`Verifier / Reviewer Family A, B, C`:** Disjoint model families (e.g., across **Gemini**, **Claude**, and **OpenAI** where available) chosen to break intra-family self-preference (`arXiv:2404.13076`) and correlated blind spots (`arXiv:2404.18796`).
-- **`Synthesizer / Reconciler Family`:** High-reasoning model merging blind Council designs or triaging multi-family review findings by ROI.
+### Prescriptive Default Profile (`/swarm` & `/teamwork`)
+
+| Tier | Preferred Model (Vendor) | Assigned Workloads |
+|---|---|---|
+| **Default** | **Gemini 4 Neon (High)** *(Google)* | Routine `/swarm` coordinator & disjoint build lanes, `/best-of-n` sweeps (or `Hydrogen` for high-`N`) |
+| **Complex / High-Leverage** | **Gemini 4 Neon (XHigh)** *(Google)* | Architecture & `/system-design-first`, Council lead proposer & synthesizer, `@arch`, `@security-tests`, `@reconciler`, gnarly algorithmic/security bugs |
+| **Auxiliary / Secondary Review** | **Claude Opus (Medium)** *(Anthropic)* | Pattern 1 `@verifier` (`!= Builder Family`), Pattern 5 / `/deslop-review` opposing lenses (`@deslop`, `@edges`), Pattern 4 blind judges + contrasting proposer foil *(optionally Opus High for major greenfield Council forks)* |
+| **3rd Vendor Slot** | **OpenAI / 3rd Vendor** *(when available)* | Assigned a distinct seat in Council, Review, and Deslop whenever `swarm{action:"models"}` exposes a 3rd vendor family |
+
+**Non-Negotiable Cross-Family Diversity Rule (Council, Review, Deslop, Pattern 1 Verifier):**
+- Always span `>= 2` distinct vendor families (`Google`, `Anthropic`, plus a 3rd vendor when available); **never** put opposing review lenses (`@deslop` vs `@arch`) or Builder + `@verifier` on the same vendor family, and keep vendor seat counts balanced (`2 Google / 2 Anthropic` in 4-lens `/deslop-review`; `1` proposer per vendor in `/council-design`).
+- Hard-pin via `/swarm` (`add{model:"..."}`); pass as prompt-level preference to `/teamwork` (and enforce via `/swarm` in manual Pattern 7 chains). Fall back to Single-Family Fresh-Thread Mode *only* when just 1 family is available, reporting exact models run.
+
+### Abstract Role Mapping
+
+- **`Builder Family`:** Fast frontier coding model executing implementation or lane edits (default **Gemini 4 Neon (High)**; **Neon (XHigh)** for complex/security lanes).
+- **`Verifier / Reviewer Family A, B, C`:** Disjoint vendor families (spanning **Google**, **Anthropic**, and **OpenAI**/3rd vendor where available) chosen to break intra-family self-preference (`arXiv:2404.13076`) and correlated blind spots (`arXiv:2404.18796`).
+- **`Synthesizer / Reconciler Family`:** High-reasoning model (**Gemini 4 Neon (XHigh)** or 3rd-vendor tie-breaker) merging blind Council designs or triaging multi-family review findings by ROI.
 
 ### How to Assign Distinct Models in Antigravity
 
-1. **`/swarm` (Explicit Model Request — Recommended):** Workers inherit the coordinator's model by default unless you explicitly ask for another model available in your picker. Run `swarm{action:"models"}` or instruct the coordinator directly: *"Run `@verifier` on a different model family than the workers"* or `"Run @lens-deslop on Gemini 4 Carbon, @lens-arch on Claude Opus 5.5, and @lens-edge-sec on Gemini 4 Neon"`.
+1. **`/swarm` (Explicit Model Pinning — Recommended):** Run `swarm{action:"models", all:true}` to resolve live strings and pin roles explicitly: e.g., *"Use Neon High for routine build lanes, Neon XHigh for complex architecture/security, and run `@verifier` on Claude Opus Medium"* or `"Run @deslop on Claude Opus Medium, @arch on Gemini 4 Neon XHigh, @edges on OpenAI (or Opus Medium), @security-tests on Gemini 4 Neon XHigh, and @reconciler on Gemini 4 Neon XHigh"`.
 2. **`/run-workflow` (Tiered Selection):** Use `model="pro" | "flash" | "flash_lite" | "inherit"` inside `agent(...)` calls to vary reasoning depth within your active provider.
 3. **CLI / Multi-Tab Manual Assignment:** Use `agy models` / `agy --model <id>` or separate App tabs across available models (e.g., on paid Google AI Pro / Ultra / Enterprise plans: `Gemini 4 Neon`, `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `Gemini 4 Argon`, `Claude Sonnet 5.5 (thinking)`, `Claude Opus 5.5 (thinking)`, or `Orchestrator`).
 

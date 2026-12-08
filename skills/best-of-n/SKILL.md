@@ -36,8 +36,8 @@ Run [`resources/best_of_n_workflow.py`](resources/best_of_n_workflow.py) via `ru
 ### Option B — `/swarm` Isolated Worktrees (Interactive or Cross-Model)
 
 When interactive steering or explicit cross-vendor diversity is requested:
-1. Spawn `N` author workers (`workspace:"branch"` or `"share"`) with the **verbatim** task (Pattern 6), `eval_command`, and `locked_paths`, plus 1 **read-only** `@verifier` (`workspace:"inherit"`).
-2. If the user asks for distinct models across attempts, call `swarm{action:"models"}` and pin via `add{model:"..."}`.
+1. Call `swarm{action:"models", all:true}` and spawn `N` author workers (`workspace:"branch"` or `"share"`) defaulting to **Gemini 4 Neon (High)** (or `Gemini 4 Hydrogen` for high-`N` throughput) with the **verbatim** task (Pattern 6), `eval_command`, and `locked_paths`, plus 1 **read-only** `@verifier` (`workspace:"inherit"`) pinned to a **different vendor family** (default **Claude Opus (Medium)**).
+2. If the user asks for wider cross-vendor exploration across attempts, pin distinct vendor models via `add{model:"..."}`.
 
 **Completion criterion:** All `N` attempts return structured outcomes (`attempt_id`, `passed`, `score`, `metric_summary`, `patch_or_diff`).
 

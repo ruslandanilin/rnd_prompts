@@ -52,24 +52,24 @@ Antigravity separates **model-invoked / built-in tools** (run directly) from **u
 | Clarify open requirements before work | `/plan /grill-me <verbatim task>` | Built-in interview + plan (all plans) |
 | Read-only system design interview + plan before code | `/system-design-first <verbatim task>` | User-invoked skill (emit ready-to-run command) |
 | Lock **deterministic** failing test + **read-only** verifier | `/red-green-verify` | Model-invoked skill (invoke directly) |
-| **Disjoint** multi-file build + `@verifier` | `/swarm` (`workspace:"share"`/`"branch"` + **read-only** `@verifier`) | Built-in swarm (all plans) |
+| **Disjoint** multi-file build + `@verifier` | `/swarm` (`workspace:"share"`/`"branch"` + **Neon High** default lanes, **Neon XHigh** complex/security lanes, **Opus Medium** cross-family `@verifier`) | Built-in swarm (all plans) |
 | Programmatic fan-out, pipelines, or worktree sweeps | `/run-workflow` | Built-in Python 3.8+ DSL (all plans) |
 | Single fresh **read-only** verifier or scoped helper | `invoke_subagent` | Built-in tool (all plans) |
 | Tightly coupled deep bug or algorithmic reasoning | `/boost <verbatim task>` | Built-in command (paid plans) |
 | N **isolated** attempts scored by **deterministic** tests | `/best-of-n <verbatim task + eval command>` | User-invoked skill (emit ready-to-run command) |
 | Open-ended architecture/UI decision across Model Families | `/council-design <verbatim design ask>` | User-invoked skill (emit ready-to-run command) |
 | Simplification, deslop & multi-family ROI review | `/deslop-review <target diff or paths>` | User-invoked skill (emit ready-to-run command) |
-| Autonomous multi-milestone project loop | `/teamwork <verbatim goal>` | Built-in command (paid plans) or manual Pattern 7 |
+| Autonomous multi-milestone project loop | `/teamwork <verbatim goal>` *(include prompt-level preference: Neon High default, Neon XHigh arch/design/security, Opus Medium + 3rd vendor cross-family review; or enforce via `/swarm` in manual Pattern 7)* | Built-in command (paid plans) or manual Pattern 7 |
 | Extract prompt patterns from user-supplied transcripts | `/goated-prompts` | User-invoked skill (user-supplied runtime input only) |
 
-## Step 4 — Antigravity Primitives Reference
+## Step 4 — Antigravity Primitives & Default Model Profile
 
-Read [`references/antigravity-primitives.md`](references/antigravity-primitives.md) when you need exact `/swarm` board/model parameters, `/run-workflow` Python API rules, `invoke_subagent` workspace flags, plan-tier availability, or Model-Family Roles (+ single-family plan fallback).
+Read [`references/antigravity-primitives.md`](references/antigravity-primitives.md) for `/swarm` board/model parameters, `/run-workflow` Python API rules, `invoke_subagent` workspace flags, plan-tier availability, and the **Prescriptive Default Model Profile** (`Neon High` default, `Neon XHigh` architecture/design/security/reconciliation, `Opus Medium` auxiliary cross-family verifier/reviewer + 3rd vendor when available, plus the Cross-Family Diversity Rule and single-family fallback).
 
 ## Completion Criterion
 
 Confirm every routing response states:
 1. Chosen pattern (Single Thread or Patterns 1–7) and why it beats alternatives for this task.
-2. Workspace isolation (`inherit`, `share`, or `branch`) and verification gate.
+2. Workspace isolation (`inherit`, `share`, or `branch`), verification gate, and model assignment (prescriptive defaults + cross-family spread for Council/Review/Deslop/Verifier, or single-family fallback note).
 3. Pattern 6 **verbatim** user ask block for any delegated or routed work.
 4. Ready-to-run `/<command>` (for user-invoked skills) or immediate tool invocation (for model-invoked skills/tools).

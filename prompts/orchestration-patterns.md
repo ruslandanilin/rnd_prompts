@@ -70,11 +70,11 @@ Verification: Run `[VERIFY_CMD]` after your final edit and report the verbatim c
 
 ### Antigravity Invocation
 - **Option A (`invoke_subagent`):** Implement in main thread, then invoke [`agents/independent-verifier.md`](../agents/independent-verifier.md) in a fresh read-only thread.
-- **Option B (`/swarm`):** Prefix with `/swarm` and explicitly request *"run `@verifier` on a different model"*.
+- **Option B (`/swarm`):** Prefix with `/swarm`, call `swarm{action:"models"}`, and pin Builder to **Gemini 4 Neon (High)** (or **Neon XHigh** for complex/security seams) and `@verifier` strictly to a **different vendor family** (**Claude Opus (Medium)** for Neon builds).
 
 ### Model-Family Roles
-- **`Builder Family`:** Main thread implementing the change.
-- **`Verifier Family` (`!= Builder Family` when plan permits):** Fresh read-only subagent inspecting the diff and running `[VERIFY_CMD]` (`read_file`, `run_command`, `send_message` only; zero edit tools).
+- **`Builder Family`:** Main thread or `/swarm` worker implementing the change (default **Gemini 4 Neon (High)**; **Neon (XHigh)** for architecture/security-critical changes).
+- **`Verifier Family` (`!= Builder Family` when plan permits):** Fresh read-only subagent inspecting the diff and running `[VERIFY_CMD]` (`read_file`, `run_command`, `send_message` only; zero edit tools)—default **Claude Opus (Medium)** (Anthropic) when Builder is Google Neon.
 - **Single-Family Fallback:** On single-family plans (`Gemini 4 Hydrogen`), still spawn a fresh isolated subagent thread so the Verifier has zero builder-turn anchoring.
 
 ### Prompt Template
@@ -113,12 +113,12 @@ Fix any verified discrepancies and re-run the fresh verifier until PASS.
 - `[INTEGRATION_VERIFY_CMD]`: End-to-end check verifying all lanes work together.
 
 ### Antigravity Invocation
-- Run `/swarm` (available on all plans in App and CLI). Use `workspace: "share"` or `"branch"` if workers compile/test concurrently, and assign `1 @verifier per 2–4 workers` (`workspace: "inherit"`).
+- Run `/swarm` (available on all plans in App and CLI). Call `swarm{action:"models", all:true}` to resolve live picker strings, use `workspace: "share"` or `"branch"` if workers compile/test concurrently, and assign `1 @verifier per 2–4 workers` (`workspace: "inherit"`).
 
 ### Model-Family Roles
-- **`Coordinator`:** Main thread partitioning lanes, pinning `[INTERFACE_CONTRACT]`, and running final integration.
-- **`Lane Workers` (`Builder Family`):** Parallel `@lane-*` workers with strict negative file constraints (`must not touch` other lanes).
-- **`@verifier` (`Verifier Family != Builder Family` when available):** Audits cross-lane boundaries and runs `[INTEGRATION_VERIFY_CMD]`.
+- **`Coordinator`:** Main thread (default **Gemini 4 Neon (High)**, or **Neon (XHigh)** for architectural partitioning) pinning `[INTERFACE_CONTRACT]` and running final integration.
+- **`Lane Workers` (`Builder Family`):** Parallel `@lane-*` workers defaulting to **Gemini 4 Neon (High)** (**Neon (XHigh)** on architecture/security-heavy lanes) with strict negative file constraints (`must not touch` other lanes).
+- **`@verifier` (`Verifier Family != Builder Family` when available):** Default **Claude Opus (Medium)** (Anthropic) to audit cross-lane boundaries and run `[INTEGRATION_VERIFY_CMD]`.
 - **Single-Family Fallback:** All workers run on the active model with isolated contexts; `@verifier` runs in a clean read-only thread.
 
 ### Prompt Template
@@ -134,13 +134,13 @@ Fix any verified discrepancies and re-run the fresh verifier until PASS.
 
 Shared Interface Contract (pinned, do not break): [INTERFACE_CONTRACT]
 
-Split into parallel lanes with strict non-overlapping file ownership:
+Check `swarm{action:"models", all:true}` and split into parallel lanes with strict non-overlapping file ownership (default lanes on Gemini 4 Neon High; use Neon XHigh for complex architecture/security lanes):
 - @lane-1 owns ONLY [LANE_1_PATHS] (must not touch any other path).
 - @lane-2 owns ONLY [LANE_2_PATHS] (must not touch any other path).
 - @lane-3 owns ONLY [LANE_3_PATHS] (must not touch any other path).
 Pass the verbatim request above to every worker before their lane scope. When building concurrently, give workers isolated copies or clean non-colliding workspaces.
 
-Add a read-only @verifier (on a different model family if available) to audit cross-lane interface alignment and run `[INTEGRATION_VERIFY_CMD]` once all lanes report complete.
+Add a read-only @verifier strictly on a different vendor family (default Claude Opus Medium; fallback to a fresh isolated thread only if single-family) to audit cross-lane interface alignment and run `[INTEGRATION_VERIFY_CMD]` once all lanes report complete.
 ```
 
 ### Expected Output
@@ -206,13 +206,13 @@ Score every finished attempt strictly by running `[EVAL_CMD]` in its worktree. R
 
 ### Antigravity Invocation
 - **Option A (Package Skill — Recommended):** `/council-design [DESIGN_QUESTION]` ([`skills/council-design/SKILL.md`](../skills/council-design/SKILL.md)).
-- **Option B (`/swarm`):** Check live models via `swarm{action:"models"}` and explicitly instruct distinct models for proposers and judges.
+- **Option B (`/swarm`):** Check live models via `swarm{action:"models", all:true}` and assign **strictly 1 proposer seat per distinct vendor family** (balanced cross-family judges; Synthesizer on **Gemini 4 Neon (XHigh)**).
 - **Pre-Design Clarification:** Run [`/system-design-first`](../skills/system-design-first/SKILL.md) ([`prompts/system-design-first.md`](system-design-first.md)) or `/plan /grill-me [DESIGN_QUESTION]` first if requirements themselves are unclear.
 
 ### Model-Family Roles
-- **`Council Members A, B, C` (`[COUNCIL_FAMILIES]`):** Generate independent designs in isolated read-only threads.
-- **`Blind Judges 1, 2, 3` (Fresh threads across `[COUNCIL_FAMILIES]`):** Score anonymized `Proposal A`, `Proposal B`, `Proposal C` with **all model names/author hints stripped** (`arXiv:2404.13076`).
-- **`Synthesizer` (High-reasoning family):** Merges the strongest elements of top-ranked proposals without over-engineering.
+- **`Council Members` (`[COUNCIL_FAMILIES]` — 1 seat per distinct vendor family):** **Gemini 4 Neon (XHigh)** *(Google)* + **Claude Opus (Medium)** *(Anthropic; optionally Opus High for major greenfield forks)* + a **3rd vendor family** (e.g., OpenAI) whenever available. On 2-family plans, run 2 cross-family proposers rather than giving one vendor 2 of 3 seats.
+- **`Blind Judges` (Balanced across `[COUNCIL_FAMILIES]`):** Fresh threads spanning **Gemini 4 Neon (High/XHigh)** + **Claude Opus (Medium)** + **3rd vendor** (if available) scoring anonymized `Proposal A / B / C` with **all model names/author hints stripped** (`arXiv:2404.13076`).
+- **`Synthesizer`:** **Gemini 4 Neon (XHigh)** (locks backbone & flaw-targeted grafts *before* Identity Reveal).
 - **Single-Family Fallback:** Run 3 isolated fresh threads with distinct architectural lenses (e.g., Minimalist, Extensible, Failure-Resilient), strip labels to `Proposal A/B/C`, and score in fresh judge threads.
 
 ### Prompt Template
@@ -227,9 +227,9 @@ Score every finished attempt strictly by running `[EVAL_CMD]` in its worktree. R
 """
 Constraints: [CONSTRAINTS]
 
-Stage 1 (Independent Proposals — read-only): Dispatch 3 isolated proposers across [COUNCIL_FAMILIES] (or 3 distinct architectural personas in fresh threads if single-family). Each outputs a concise proposal covering architecture, trade-offs, failure modes, and verification plan.
-Stage 2 (Blind Scoring — fresh threads): Strip all model names and provenance; label drafts strictly `Proposal A`, `Proposal B`, `Proposal C` in randomized order. Dispatch 3 fresh judge threads to score each draft on clarity, simplicity, constraint fit, and risk.
-Stage 3 (Synthesis): Merge the highest-scoring ideas into one coherent final design without adding speculative complexity, and reveal the anonymized mapping only at the end.
+Stage 1 (Independent Proposals — read-only, strict cross-family spread): Check `swarm{action:"models", all:true}` and dispatch 1 isolated proposer per distinct vendor family in [COUNCIL_FAMILIES] (default: Gemini 4 Neon XHigh + Claude Opus Medium + 3rd vendor such as OpenAI if available; run 2 cross-family proposers on 2-family plans, or 3 distinct architectural personas in fresh threads if single-family). Each outputs a concise proposal covering architecture, trade-offs, failure modes, and verification plan.
+Stage 2 (Blind Scoring — fresh threads, balanced vendor seats): Strip all model names and provenance; label drafts strictly `Proposal A`, `Proposal B`, `Proposal C` in randomized order. Dispatch fresh judge threads balanced evenly across [COUNCIL_FAMILIES] (Neon High/XHigh + Opus Medium + 3rd vendor if available) to score each draft on clarity, simplicity, constraint fit, and risk.
+Stage 3 (Synthesis): Use Gemini 4 Neon XHigh to merge the highest-scoring ideas into one coherent final design without adding speculative complexity, and reveal the anonymized mapping only at the end.
 ```
 
 ### Expected Output
@@ -257,11 +257,12 @@ Stage 3 (Synthesis): Merge the highest-scoring ideas into one coherent final des
 - **Option C (`/swarm`):** Spawn read-only reviewers (`agents/deslop-simplifier.md` + specialist lenses, `workspace: "inherit"`) across distinct model families, plus [`agents/review-reconciler.md`](../agents/review-reconciler.md).
 
 ### Model-Family Roles
-- **`Reviewer Family A` (`agents/deslop-simplifier.md`):** Simplification, deslop, and Fowler smell reduction.
-- **`Reviewer Family B`:** Architecture, natural structure, and spec alignment.
-- **`Reviewer Family C`:** Edge cases, security invariants, and test seam integrity.
-- **`Coordinator / Reconciler` (`agents/review-reconciler.md`):** Deduplicates findings across families and triages by ROI (`Worth Doing Now` / `Defer` / `Skip`).
-- **Single-Family Fallback:** Fresh isolated read-only subagent per lens, keeping each lens report strictly separate before running the fresh Reconciler pass.
+*(Non-negotiable cross-family rule: opposing lenses and review panels must span `>= 2` distinct vendor families with balanced seats whenever available via `swarm{action:"models", all:true}`.)*
+- **`Reviewer Family A` — `@deslop` (`agents/deslop-simplifier.md`):** Simplification, deslop, and Fowler smell reduction — default **Claude Opus (Medium)** *(Anthropic)* for cross-family tension against `@arch`.
+- **`Reviewer Family B` — `@arch`:** Architecture, natural structure, and spec alignment — default **Gemini 4 Neon (XHigh)** *(Google)*.
+- **`Reviewer Family C` — `@edges` / `@security-tests`:** Edge cases (**3rd vendor family** e.g. OpenAI if available, else **Claude Opus (Medium)**) and security invariants + test seam integrity (**Gemini 4 Neon (XHigh)** → balanced 2 Google / 2 Anthropic).
+- **`Coordinator / Reconciler` (`agents/review-reconciler.md`):** **Gemini 4 Neon (XHigh)** *(or 3rd vendor tie-breaker)*; deduplicates findings across families and triages by ROI (`Worth Doing Now` / `Defer` / `Skip`).
+- **Single-Family Fallback:** Fresh isolated read-only subagent per lens, keeping each lens report strictly separate before running the fresh Reconciler pass, and reporting the exact model run.
 
 ### Prompt Template
 **Original X-Post Prompt (for reference):**
@@ -273,14 +274,14 @@ Stage 3 (Synthesis): Merge the highest-scoring ideas into one coherent final des
 """
 [ORIGINAL_ASK]
 """
-Stage 1 (Parallel Read-Only Lenses — no file edits): Spawn separate fresh reviewers across distinct model families (if available, else fresh isolated threads) covering `[LENSES]` (default:
-1. Code Simplicity & Deslop (using agents/deslop-simplifier.md)
-2. Architecture & Spec Alignment
-3. Edge Cases & Security / Test Integrity
-4. Optional App-Specific Lens, e.g., UX / Performance).
+Stage 1 (Parallel Read-Only Lenses — no file edits, strict cross-family spread): Resolve `swarm{action:"models", all:true}` and assign distinct vendor families across `[LENSES]` (default balanced profile:
+1. Code Simplicity & Deslop (agents/deslop-simplifier.md) — Claude Opus (Medium)
+2. Architecture & Spec Alignment — Gemini 4 Neon (XHigh)
+3. Edge Cases & Correctness — 3rd vendor family if available, else Claude Opus (Medium)
+4. Security & Test Integrity (or UX/Performance) — Gemini 4 Neon (XHigh); use fresh isolated threads only if single-family).
 Each lens follows repo standards first, skips checks already enforced by CI/linters, and caps output at <400 words.
 
-Stage 2 (Coordinator Reconciliation): Dispatch agents/review-reconciler.md to cluster consensus vs dissent and triage every finding into Worth Doing Now / Defer / Skip (Churn). Fix ONLY `Worth Doing Now` items, run tests, and repeat with fresh reviewers up to [MAX_ROUNDS] rounds until clean.
+Stage 2 (Coordinator Reconciliation): Dispatch agents/review-reconciler.md (Gemini 4 Neon XHigh or 3rd vendor) to cluster consensus vs dissent and triage every finding into Worth Doing Now / Defer / Skip (Churn). Fix ONLY `Worth Doing Now` items, run tests, and repeat with fresh reviewers up to [MAX_ROUNDS] rounds until clean.
 ```
 
 ### Expected Output
@@ -344,14 +345,14 @@ Stage 2 (Coordinator Reconciliation): Dispatch agents/review-reconciler.md to cl
 ### Antigravity Invocation
 - Staged execution combining package skills and prompts:
   - **Stage 1 (Design):** [`/system-design-first`](../skills/system-design-first/SKILL.md) / `/plan /grill-me` → [`/council-design`](../skills/council-design/SKILL.md) (Pattern 4 + Pattern 6).
-  - **Stage 2 (Verified Build):** [`/red-green-verify`](../skills/red-green-verify/SKILL.md) ([`prompts/red-green-preloop.md`](red-green-preloop.md)) → `/swarm` or Builder + [`agents/independent-verifier.md`](../agents/independent-verifier.md) (or `/teamwork` on paid plans for multi-day milestone projects).
+  - **Stage 2 (Verified Build):** [`/red-green-verify`](../skills/red-green-verify/SKILL.md) ([`prompts/red-green-preloop.md`](red-green-preloop.md)) → `/swarm` or Builder + [`agents/independent-verifier.md`](../agents/independent-verifier.md) (or `/teamwork` on paid plans for multi-day milestone projects, passing the 3-tier cross-family profile as prompt-level preference; `/swarm` hard-pins it via `add{model:...}`).
   - **Stage 3 (Deslop & Hardening):** [`/deslop-review`](../skills/deslop-review/SKILL.md) ([`prompts/deslop-multi-family-review.md`](deslop-multi-family-review.md)) with [`agents/deslop-simplifier.md`](../agents/deslop-simplifier.md) and [`agents/review-reconciler.md`](../agents/review-reconciler.md).
 
 ### Model-Family Roles
-- **Stage 1:** `Council Members A / B / C` across distinct families + blind fresh judges + `Synthesizer`.
-- **Stage 2:** `Builder Family` (implementation/lanes) + `Verifier Family` (`agents/independent-verifier.md` locking Red seams and auditing Green diffs).
-- **Stage 3:** `Reviewer Families A / B / C` (read-only lenses) + `Reconciler` (`agents/review-reconciler.md`).
-- **Single-Family Fallback:** Clean-context fresh threads at every stage boundary (Proposers → Blind Judges → Seam Lock → Builder → Verifier → Orthogonal Reviewers → Reconciler).
+- **Stage 1:** Strict cross-family `Council Members` (**Gemini 4 Neon (XHigh)** + **Claude Opus (Medium)** + **3rd vendor** if available) + balanced cross-family blind judges + `Synthesizer` (**Neon (XHigh)**).
+- **Stage 2:** `Builder Family` (**Gemini 4 Neon (High)** default; **Neon (XHigh)** for complex architecture/security modules) + `Verifier Family` (`agents/independent-verifier.md` on **Claude Opus (Medium)**, strictly `!= Builder Family`).
+- **Stage 3:** Strict cross-family `Reviewer Families` (`@deslop` **Opus (Medium)**, `@arch` **Neon (XHigh)**, `@edges` **3rd vendor** or **Opus (Medium)**, `@security-tests` **Neon (XHigh)**) + `Reconciler` (**Neon (XHigh)** or **3rd vendor**).
+- **Single-Family Fallback:** Clean-context fresh threads at every stage boundary (Proposers → Blind Judges → Seam Lock → Builder → Verifier → Orthogonal Reviewers → Reconciler), reporting exact models executed.
 
 ### Prompt Template
 ```prompt

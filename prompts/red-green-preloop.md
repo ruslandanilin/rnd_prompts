@@ -23,9 +23,9 @@ Standalone two-phase prompt establishing a **tight, deterministic, failing verif
 
 | Role | Responsibility | Model Assignment | Fallback (Single-Family Plan) |
 |---|---|---|---|
-| **Seam Author** | Proposes public seams and writes 1–3 tight Red-capable checks | Main Thread (`Builder Family`) | Active model |
-| **Independent Seam Verifier** | Audits Phase A check for tautology/coupling *before* Phase B, and audits final diff *after* Phase B ([`agents/independent-verifier.md`](../agents/independent-verifier.md)) | `Verifier Family != Builder Family` when available | Fresh isolated read-only subagent |
-| **Green Implementer** | Writes minimal vertical code to turn locked Red check Green without weakening assertions | `Builder Family` (or `N` parallel worktree workers in `/best-of-n`) | Active model |
+| **Seam Author** | Proposes public seams and writes 1–3 tight Red-capable checks | Main Thread (`Builder Family`: default **Gemini 4 Neon (High)**, or **Neon (XHigh)** for complex/security seams) | Active model |
+| **Independent Seam Verifier** | Audits Phase A check for tautology/coupling *before* Phase B, and audits final diff *after* Phase B ([`agents/independent-verifier.md`](../agents/independent-verifier.md)) | `Verifier Family != Builder Family` via `swarm{action:"models"}` — default **Claude Opus (Medium)** (Anthropic) for Neon builds | Fresh isolated read-only subagent |
+| **Green Implementer** | Writes minimal vertical code to turn locked Red check Green without weakening assertions | `Builder Family`: **Gemini 4 Neon (High)** (or **Neon (XHigh)** for security/architecture seams; `N` parallel worktrees in `/best-of-n`) | Active model |
 
 ## Prompt Template
 

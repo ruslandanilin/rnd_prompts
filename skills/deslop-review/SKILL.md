@@ -15,29 +15,31 @@ Pair your simplification/deslop review prompt with **Pattern 5 (Team of Reviewer
 ## Step 1 — Pin Scope, Standards & Model-Family Plan
 
 1. **Pin exact diff:** Capture the review target (`git diff <base>...HEAD`, working-tree diff, or explicit file list), the original user request (if known), any repository standards (`AGENTS.md`, style guides), and the test command. Exit early if the diff/target is empty.
-2. **Inspect available model families:**
-   - When using `/swarm`, call `swarm{action:"models"}` to inspect live models and remaining quota.
-   - Assign distinct **Model-Family Roles** (`Reviewer Family A`, `Reviewer Family B`, `Reviewer Family C` across distinct families such as Gemini, Claude, OpenAI) whenever `>= 2` families are available.
-   - **Single-family fallback:** When only one model family is available (plan limit or quota), run fresh, isolated read-only subagent threads (`workspace: "inherit"`) with strictly orthogonal lens briefs—or cross-check manually via `../../prompts/deslop-multi-family-review.md`. **Always report the exact models/families executed; never claim multi-family diversity when only one family ran.**
+2. **Inspect available model families & enforce cross-family diversity:**
+   - When using `/swarm`, call `swarm{action:"models"}` (`all: true` if effort tiers are hidden) and group live models by **vendor family** (`Google`, `Anthropic`, `OpenAI`/other).
+   - **Non-negotiable cross-family spread:** Assign distinct **Model-Family Roles** (`Reviewer Family A`, `Reviewer Family B`, `Reviewer Family C`) across `>= 2` distinct vendor families (and 3 when available). Never place opposing lenses (`@deslop` vs `@arch`) on the same vendor family, and keep vendor headcount balanced (`2 Google / 2 Anthropic`, or `1–2` per vendor with a 3rd vendor) so no family can outvote another by seat count.
+   - **Default Mode A (`/swarm`) profile:** `@deslop` = **Claude Opus (Medium)** *(Anthropic)*, `@arch` = **Gemini 4 Neon (XHigh)** *(Google)*, `@edges` = **3rd vendor family** if available else **Claude Opus (Medium)** *(Anthropic)*, `@security-tests` = **Gemini 4 Neon (XHigh)** *(Google)*, `@reconciler` = **Gemini 4 Neon (XHigh)** *(Google)* or a **3rd vendor family** when available.
+   - **Single-family fallback:** Drop to Single-Family Fresh-Thread Mode *only* when plan/quota exposes just 1 family: run fresh, isolated read-only subagent threads (`workspace: "inherit"`) with strictly orthogonal lens briefs—or cross-check manually via `../../prompts/deslop-multi-family-review.md`. **Always report the exact models/families executed; never claim multi-family diversity when only one family ran.**
 
 ## Step 2 — Dispatch 4 Orthogonal Read-Only Lenses in Parallel (No Anchoring)
 
 Read [reviewer-lenses.md](references/reviewer-lenses.md) for the full lens briefs, push-back rules, and output contract. Every reviewer runs read-only (`workspace: "inherit"`), inspects the diff **independently before reacting to peer posts**, and receives **Pattern 6 verbatim inputs**: (1) the verbatim deslop review prompt above, (2) the original task request verbatim (if known), (3) the exact diff/file scope, and (4) its single assigned lens brief + 4-field output contract (`Claim`, `Evidence file:line`, `Severity`, `Proposed Action`).
 
-- **Lens 1 (`@deslop` / `deslop-simplifier`, Reviewer Family A):** Simplification, deslop, tree-shaking, natural structure, overwrought logic **and overwrought tests**. Uses `../../agents/deslop-simplifier.md` (mapped as `@simplifier` in the compact 3-worker prompt `../../prompts/deslop-multi-family-review.md`).
-- **Lens 2 (`@arch`, Reviewer Family B):** Architectural awkwardness, seams, module depth, coupling, API/UX ergonomics, and spec alignment (mapped as `@architect` in the 3-worker prompt).
-- **Lens 3 (`@edges`, Reviewer Family C or A):** Boundary/error/concurrency edge cases and spec-to-diff faithfulness.
-- **Lens 4 (`@security-tests`, Reviewer Family B or C):** Test integrity (anti-tautology, anti-weakening, failure-path checks) plus security & trust boundaries (expand security depth when the diff touches auth, parsing, network, I/O, secrets, or shell execution). *(In the compact 3-worker standalone prompt `../../prompts/deslop-multi-family-review.md`, `@skeptic` combines Lenses 3 + 4 into one Reviewer Family C slot.)*
+- **Lens 1 (`@deslop` / `deslop-simplifier`, Reviewer Family A — Anthropic `Claude Opus (Medium)` default):** Simplification, deslop, tree-shaking, natural structure, overwrought logic **and overwrought tests** (direct cross-family tension against `@arch`). Uses `../../agents/deslop-simplifier.md` (mapped as `@simplifier` in the compact 3-worker prompt `../../prompts/deslop-multi-family-review.md`).
+- **Lens 2 (`@arch`, Reviewer Family B — Google `Gemini 4 Neon (XHigh)` default):** Architectural awkwardness, seams, module depth, coupling, API/UX ergonomics, and spec alignment (mapped as `@architect` in the 3-worker prompt).
+- **Lens 3 (`@edges`, Reviewer Family C or A — 3rd vendor family e.g. OpenAI if available, else Anthropic `Claude Opus (Medium)`):** Boundary/error/concurrency edge cases and spec-to-diff faithfulness.
+- **Lens 4 (`@security-tests`, Reviewer Family B or C — Google `Gemini 4 Neon (XHigh)` default):** Test integrity (anti-tautology, anti-weakening, failure-path checks) plus security & trust boundaries (expand security depth when the diff touches auth, parsing, network, I/O, secrets, or shell execution). *(In the compact 3-worker standalone prompt `../../prompts/deslop-multi-family-review.md`, `@skeptic` combines Lenses 3 + 4 into one Reviewer Family C slot.)*
 
 ### Antigravity Dispatch Options
 
 - **Mode A — `/swarm` (Primary for Cross-Family Pinning & Peer Push-Back):**
   ```text
+  swarm{action:"models", all:true}  # resolve live vendor/effort strings first
   swarm{action:"title", title:"deslop-review: <scope>"}
-  swarm{action:"add", name:"deslop", model:"<Family A>", workspace:"inherit", brief:"<Lens 1 + verbatim prompts; inspect independently first without reacting to peer posts; prefix final Stage 1 post with [done]>"}
-  swarm{action:"add", name:"arch", model:"<Family B>", workspace:"inherit", brief:"<Lens 2 + verbatim prompts; inspect independently first without reacting to peer posts; prefix final Stage 1 post with [done]>"}
-  swarm{action:"add", name:"edges", model:"<Family C or A>", workspace:"inherit", brief:"<Lens 3 + verbatim prompts; inspect independently first without reacting to peer posts; prefix final Stage 1 post with [done]>"}
-  swarm{action:"add", name:"security-tests", model:"<Family B or C>", workspace:"inherit", brief:"<Lens 4 + verbatim prompts; inspect independently first without reacting to peer posts; prefix final Stage 1 post with [done]>"}
+  swarm{action:"add", name:"deslop", model:"<Family A: Opus Medium>", workspace:"inherit", brief:"<Lens 1 + verbatim prompts; inspect independently first without reacting to peer posts; prefix final Stage 1 post with [done]>"}
+  swarm{action:"add", name:"arch", model:"<Family B: Neon XHigh>", workspace:"inherit", brief:"<Lens 2 + verbatim prompts; inspect independently first without reacting to peer posts; prefix final Stage 1 post with [done]>"}
+  swarm{action:"add", name:"edges", model:"<Family C: 3rd vendor or Opus Medium>", workspace:"inherit", brief:"<Lens 3 + verbatim prompts; inspect independently first without reacting to peer posts; prefix final Stage 1 post with [done]>"}
+  swarm{action:"add", name:"security-tests", model:"<Family B/C: Neon XHigh>", workspace:"inherit", brief:"<Lens 4 + verbatim prompts; inspect independently first without reacting to peer posts; prefix final Stage 1 post with [done]>"}
   ```
   Wait via `swarm_wait` until all 4 post `[done]` (ensure every brief instructs each worker to prefix its final Stage 1 post with `[done]` so `swarm_wait` does not stall); inspect board posts via `read_board` without summarizing them prematurely.
 - **Mode B — Parallel `invoke_subagent` (Lightweight / Single-Family Fallback):**
@@ -60,7 +62,7 @@ Once all 4 Stage 1 reports are posted in Mode A (`/swarm`), kick off a bounded r
 
 ## Step 4 — Coordinator Reconciliation Pass (Mandatory Before Edits)
 
-Feed all 4 **unmodified** lens reports, any Step 3 push-back resolutions (`#seq` pointers in `/swarm` mode), repo standards, and the Worth-Doing ROI rubric from [reviewer-lenses.md](references/reviewer-lenses.md) into `../../agents/review-reconciler.md` (or a fresh `@reconciler` swarm worker on a strong reasoning model reading the `#seq` posts directly).
+Feed all 4 **unmodified** lens reports, any Step 3 push-back resolutions (`#seq` pointers in `/swarm` mode), repo standards, and the Worth-Doing ROI rubric from [reviewer-lenses.md](references/reviewer-lenses.md) into `../../agents/review-reconciler.md` (or a fresh `@reconciler` swarm worker pinned to **Gemini 4 Neon (XHigh)** or a **3rd vendor family** when available as a neutral tie-breaker, reading the `#seq` posts directly).
 
 - *Standalone fallback (if `../../agents/review-reconciler.md` is absent):* Spawn a fresh read-only subagent with the inline ROI Triage Rubric and conflict rules from [reviewer-lenses.md](references/reviewer-lenses.md) (preferred over inline reconciliation in the Builder thread to avoid anchoring bias; run inline only if subagent dispatch is unavailable).
 - **Completion gate:** Zero source or test files may be edited until reconciliation outputs `Summary & Model Families Run`, `Worth Doing Now`, `Resolved Conflicts & Dissenting Views`, `Defer`, and `Skip / Churn` (including items dropped in push-back and why).

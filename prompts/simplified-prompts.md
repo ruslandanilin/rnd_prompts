@@ -2,6 +2,8 @@
 
 Source: Google Cloud — *"5 agent orchestration patterns backed by research"* ([X post](https://x.com/googlecloud/status/2123428849262248255))
 
+> **Default `/swarm` Model Policy:** Call `swarm{action:"models", all:true}` first. Default routine lanes to **Gemini 4 Neon (High)**, use **Gemini 4 Neon (XHigh)** for architecture/design/security/reconciliation, and pin **Claude Opus (Medium)** (plus a **3rd vendor family** like OpenAI when available) for auxiliary cross-family review/verification. For Council, Review, and Deslop, opposing seats **must** use distinct vendor families.
+
 ## 0. System Design First (Bonus)
 
 ```text
@@ -43,9 +45,9 @@ Start one fresh subagent as a read-only verifier. Have it check whether this dif
 ## Bonus: Simplify & Collapse Complexity
 
 ```text
-/swarm Check available models and spin up 3 read-only agents from distinct model families (`@simplifier`, `@architect`, `@skeptic`) to explore if there is a way to simplify these changes, deslop them, or structure them in a more natural way, as well as reduce overwrought logic or tests. Ask what is awkward architecturally and where we can tree shake or collapse complexity.
+/swarm Check `swarm{action:"models", all:true}` and spin up 3 read-only agents strictly across distinct vendor families (`@architect` on Gemini 4 Neon XHigh, `@simplifier` on Claude Opus Medium, `@skeptic` on a 3rd vendor family if available—else Claude Opus Medium for general diffs or Neon XHigh for security-heavy diffs; fall back to fresh single-family threads only if 1 family exists) to explore if there is a way to simplify these changes, deslop them, or structure them in a more natural way, as well as reduce overwrought logic or tests. Ask what is awkward architecturally and where we can tree shake or collapse complexity.
 
 Phase 1: Have all 3 inspect the diff independently and post concise, `file:line`-backed proposals without anchoring on each other.
 Phase 2 (max 2 rounds): Have them `@mention` each other to push back hard—`@simplifier` challenges new indirection/abstractions, `@architect` challenges awkward coupling, and `@skeptic` challenges unsafe cuts, weakened tests, over-DRYing, and low-ROI churn. Every challenged point must end in concede, refine, or explicit dissent.
-Phase 3: Coordinate and report back (no edits yet) with: (1) Agreed high-ROI changes, (2) Ideas killed in push-back and why, and (3) Unresolved cross-family trade-offs for me to decide.
+Phase 3: Coordinate (via Gemini 4 Neon XHigh or 3rd vendor `@reconciler`) and report back (no edits yet) with: (1) Agreed high-ROI changes, (2) Ideas killed in push-back and why, and (3) Unresolved cross-family trade-offs for me to decide.
 ```
