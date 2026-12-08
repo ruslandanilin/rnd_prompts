@@ -49,6 +49,7 @@ When interactive steering or explicit cross-vendor diversity is requested:
    - Smallest non-empty clean `patch_or_diff` (non-empty diffs ahead of empty diffs; simplicity tie-breaker)
    - Lowest `attempt_id`
 2. Inspect the winning diff directly and confirm all `locked_paths` remain untouched.
+   > **Trust boundary:** the workflow's `locked_paths` / `eval_command_ran` checks are *advisory*: they parse the candidate's self-reported `patch_or_diff`, `passed`, and `score`, which a candidate can omit or misreport. The authoritative gate is on landing: inspect the real `git diff --name-only` against `locked_paths` and re-run `eval_command` yourself.
 3. Land the winning patch onto the main workspace, re-run `eval_command` in the main thread to confirm green, and clean up/kill losing worktrees *after* landing (`kill` permanently deletes worker workspaces).
 4. If `0/N` attempts pass, report the highest-diagnostic failure and tighten the `/red-green-verify` seam or switch to `/boost` (paid plans) rather than blindly scaling `N`.
 

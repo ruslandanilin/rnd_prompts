@@ -1,6 +1,5 @@
 """Tier 2: Boundary & Corner Case E2E Tests (40 tests across Features F1-F7)."""
 
-import ast
 import re
 import shutil
 import subprocess
@@ -44,10 +43,8 @@ def _assert_skill_links_and_companions(
     test_case: unittest.TestCase,
     root: Path,
     skill_dir: Path,
-    forbid_parent_links: bool = False,
-    allow_agents_parent_only: bool = False,
 ) -> None:
-    """Validate relative links in SKILL.md, fence balance, symlink containment, and 1-level depth."""
+    """Validate SKILL.md links stay inside the skill dir, fence balance, symlink containment, and 1-level depth."""
     skill_name = skill_dir.name
     skill_md = skill_dir / "SKILL.md"
     text = h.require_file_text(test_case, skill_md, "skills/{0}/SKILL.md".format(skill_name))
@@ -68,21 +65,12 @@ def _assert_skill_links_and_companions(
         _assert_symlink_contained(test_case, any_item, resolved_root, root)
 
     for target in h.extract_markdown_links(text):
-        if forbid_parent_links:
-            test_case.assertFalse(
-                target.startswith(".."),
-                "Skill {0} link must stay within skill directory (1-level): {1}".format(
-                    skill_name, target
-                ),
-            )
-        elif allow_agents_parent_only and target.startswith(".."):
-            test_case.assertRegex(
-                target,
-                re.compile(r"^\.\./\.\./agents/[^/]+\.md$"),
-                "Skill {0} parent link only permitted for ../../agents/*.md, got: {1}".format(
-                    skill_name, target
-                ),
-            )
+        test_case.assertFalse(
+            target.startswith(".."),
+            "Skill {0} link must stay within skill directory (1-level): {1}".format(
+                skill_name, target
+            ),
+        )
         resolved = (skill_dir / target).resolve()
         try:
             resolved.relative_to(resolved_root)
@@ -304,13 +292,11 @@ class TestTier2Feature3Boundaries(unittest.TestCase):
 
     def test_T2_F3_05_no_history_db_auto_read_in_evaluations(self) -> None:
         text = self._read_evals()
-        lines = text.splitlines()
-        for idx, line in enumerate(lines, start=1):
-            if h.HISTORY_PATH_RE.search(line):
-                self.assertTrue(
-                    h.is_guarded_markdown_line(lines, idx - 1),
-                    "Unguarded history DB/brain path on line {0}: {1}".format(idx, line),
-                )
+        for idx, line in enumerate(text.splitlines(), start=1):
+            self.assertIsNone(
+                h.HISTORY_PATH_RE.search(line),
+                "History DB/brain path on line {0}: {1}".format(idx, line),
+            )
 
 
 class TestTier2Feature4Boundaries(unittest.TestCase):
@@ -390,13 +376,11 @@ class TestTier2Feature4Boundaries(unittest.TestCase):
             text,
             re.compile(r"(paste|user[- ]supplied|provid\w+|explicit\s+(?:runtime\s+)?consent)", re.IGNORECASE),
         )
-        lines = text.splitlines()
-        for idx, line in enumerate(lines, start=1):
-            if h.HISTORY_PATH_RE.search(line):
-                self.assertTrue(
-                    h.is_guarded_markdown_line(lines, idx - 1),
-                    "Unguarded history path in prompts/goated-prompts-extractor.md line {0}".format(idx),
-                )
+        for idx, line in enumerate(text.splitlines(), start=1):
+            self.assertIsNone(
+                h.HISTORY_PATH_RE.search(line),
+                "History path in prompts/goated-prompts-extractor.md line {0}".format(idx),
+            )
 
     def test_T2_F4_05_prompts_internal_links_and_no_global_writes(self) -> None:
         root = h.get_target_root()
@@ -404,13 +388,11 @@ class TestTier2Feature4Boundaries(unittest.TestCase):
         for fname in self.PROMPT_FILES:
             p = root / "prompts" / fname
             text = self._read_prompt(fname)
-            lines = text.splitlines()
-            for idx, line in enumerate(lines, start=1):
-                if h.GLOBAL_SKILL_PATH_RE.search(line):
-                    self.assertTrue(
-                        h.is_guarded_global_markdown_line(lines, idx - 1),
-                        "Unguarded global path write in prompts/{0}:{1}".format(fname, idx),
-                    )
+            for idx, line in enumerate(text.splitlines(), start=1):
+                self.assertIsNone(
+                    h.GLOBAL_SKILL_PATH_RE.search(line),
+                    "Global skill/config path in prompts/{0}:{1}".format(fname, idx),
+                )
             for target in h.extract_markdown_links(text):
                 resolved = (p.parent / target).resolve()
                 try:
@@ -654,7 +636,7 @@ class TestTier2Feature5Boundaries(unittest.TestCase):
                 continue
             _assert_symlink_contained(self, item, resolved_root, root)
         for skill_dir in self._target_skill_dirs():
-            _assert_skill_links_and_companions(self, root, skill_dir, forbid_parent_links=True)
+            _assert_skill_links_and_companions(self, root, skill_dir)
 
 
 class TestTier2Feature6Boundaries(unittest.TestCase):
@@ -785,112 +767,33 @@ class TestTier2Feature6Boundaries(unittest.TestCase):
                     "Invalid commandExecutionPolicy '{0}' in agents/{1}.md".format(pol, stem),
                 )
 
-    def test_T2_F6_05_zero_auto_history_scan_references(self) -> None:
+    def _isolation_issues(self, kind: str) -> List[str]:
+        """Return validator isolation issues across deliverables whose message mentions kind."""
         root = h.get_target_root()
         files = h.collect_package_deliverable_files(root)
         self.assertGreater(len(files), 0, "No deliverable package files found under {0}".format(root))
-
+        issues: List[str] = []
         for fpath in files:
             text = h.require_file_text(self, fpath)
             if fpath.suffix == ".py":
-                tree, _ = h.require_python_ast(self, fpath)
-                if h.has_forbidden_sqlite_connect(tree):
-                    self.fail("Forbidden sqlite3 connect in {0}".format(fpath))
-                for node in ast.walk(tree):
-                    if isinstance(node, ast.Call):
-                        is_open_call = (
-                            (isinstance(node.func, ast.Name) and node.func.id == "open")
-                            or (isinstance(node.func, ast.Attribute) and node.func.attr == "open")
-                        )
-                        if is_open_call:
-                            open_targets: List[ast.AST] = list(node.args) + [
-                                kw.value for kw in node.keywords if kw.arg == "file"
-                            ]
-                            for arg in open_targets:
-                                arg_text = h.extract_ast_string_value(arg)
-                                if arg_text is not None and h.HISTORY_PATH_RE.search(arg_text):
-                                    self.fail("Forbidden history file open in {0}".format(fpath))
-                write_aliases = h.collect_write_import_aliases(tree)
-                scope_nodes = h.non_docstring_nodes(tree)
-                if h.scope_has_history_target(scope_nodes) and h.scope_has_write_op(
-                    scope_nodes, write_aliases=write_aliases
-                ):
-                    self.fail("Forbidden write/exec targeting history path in {0}".format(fpath))
-                if fpath.relative_to(root).as_posix() != "scripts/validate_package.py":
-                    all_tree_nodes = list(ast.walk(tree))
-                    if (
-                        (h.scope_has_history_target(scope_nodes) and h.scope_has_read_op(scope_nodes))
-                        or h.scope_has_history_target(all_tree_nodes)
-                    ):
-                        self.fail("Unexpected history path target or read in {0}".format(fpath))
-                    for node in all_tree_nodes:
-                        val_text = h.extract_ast_string_value(node)
-                        if val_text is not None and h.HISTORY_PATH_RE.search(val_text):
-                            self.fail("Unexpected history path string expression in {0}".format(fpath))
-                    for idx, line in enumerate(text.splitlines(), start=1):
-                        if h.HISTORY_PATH_RE.search(line):
-                            is_guarded_comment = (
-                                line.lstrip().startswith("#")
-                                and h.is_negative_or_guardrail_line(line)
-                            )
-                            self.assertTrue(
-                                is_guarded_comment,
-                                "Unexpected history path reference in {0}:{1}: {2}".format(
-                                    fpath, idx, line
-                                ),
-                            )
-            else:
-                lines = text.splitlines()
-                for idx, line in enumerate(lines, start=1):
-                    if h.HISTORY_PATH_RE.search(line):
-                        self.assertTrue(
-                            h.is_guarded_markdown_line(lines, idx - 1),
-                            "Unguarded history-scan reference in {0}:{1}: {2}".format(
-                                fpath, idx, line
-                            ),
-                        )
+                h.require_python_ast(self, fpath)
+            rel = fpath.relative_to(root).as_posix()
+            issues.extend(i for i in h.file_isolation_issues(rel, text) if re.search(kind, i))
+        return issues
+
+    def test_T2_F6_05_zero_auto_history_scan_references(self) -> None:
+        issues = self._isolation_issues(r"history|sqlite3")
+        self.assertEqual(issues, [], "History path / sqlite3 references:\n" + "\n".join(issues))
 
     def test_T2_F6_06_zero_global_skill_writes_across_package(self) -> None:
-        root = h.get_target_root()
-        files = h.collect_package_deliverable_files(root)
-        self.assertGreater(len(files), 0, "No deliverable package files found under {0}".format(root))
-
-        for fpath in files:
-            text = h.require_file_text(self, fpath)
-            if fpath.suffix == ".py":
-                tree, _ = h.require_python_ast(self, fpath)
-                write_aliases = h.collect_write_import_aliases(tree)
-                scope_nodes = h.non_docstring_nodes(tree)
-                if h.scope_has_global_skill_target(scope_nodes) and h.scope_has_write_op(
-                    scope_nodes, write_aliases=write_aliases
-                ):
-                    self.fail(
-                        "Python script {0} combines global skill/gemini path with write/exec operations".format(
-                            fpath
-                        )
-                    )
-            else:
-                lines = text.splitlines()
-                for idx, line in enumerate(lines, start=1):
-                    if h.GLOBAL_SKILL_PATH_RE.search(line):
-                        self.assertTrue(
-                            h.is_guarded_global_markdown_line(lines, idx - 1),
-                            "Unguarded global skill/gemini write instruction in {0}:{1}: {2}".format(
-                                fpath, idx, line
-                            ),
-                        )
+        issues = self._isolation_issues(r"global skill")
+        self.assertEqual(issues, [], "Global skill/config path references:\n" + "\n".join(issues))
 
     def test_T2_F6_07_single_level_relative_links_and_companion_depth(self) -> None:
         root = h.get_target_root()
         skills_dir = h.require_skills_dir(self, root)
         for skill in self.SKILLS:
-            _assert_skill_links_and_companions(
-                self,
-                root,
-                skills_dir / skill,
-                forbid_parent_links=False,
-                allow_agents_parent_only=True,
-            )
+            _assert_skill_links_and_companions(self, root, skills_dir / skill)
 
 
 class TestTier2Feature7Boundaries(unittest.TestCase):

@@ -4,11 +4,11 @@
 
 **RnD Orchestration Kit** is a standalone, opt-in library of prompts, Antigravity slash skills, and read-only subagents designed to improve AI-assisted engineering quality while avoiding unnecessary multi-agent token and coordination overhead.
 
-- **Intent:** Turn Google Cloud's 5 research-backed orchestration patterns (and 11 empirical studies) into practical daily workflows—defaulting to a single thread and escalating to multi-agent patterns only when they measurably pay off.
+- **Intent:** Turn Google Cloud's 7 research-backed orchestration patterns (and 11 empirical studies) into practical daily workflows—defaulting to a single thread and escalating to multi-agent patterns only when they measurably pay off.
 - **Goals:** Prevent architectural drift before coding (`/system-design-first`), eliminate self-review bias with deterministic failing seam checks (`/red-green-verify`), collapse AI code bloat via multi-family ROI-triaged reviews (`/deslop-review`), and distill personal prompt craft strictly from user-supplied inputs (`/goated-prompts`).
 - **Adoption:** Zero-install copy-paste (`prompts/`), per-workspace skills (`skills/`), or optional plugin install (`plugin.json`)—backed by an offline validator and 5-tier E2E test suite.
 
-> **Global Isolation Guarantee:** Nothing in this package is auto-installed globally; it **never modifies** `~/.agents/skills/` or `~/.gemini/` and **never** automatically scans or exports local conversation history.
+> **Global Isolation Guarantee (POSIX Scope):** Nothing in this package is auto-installed globally; it **never modifies** `~/.agents/skills/` or `~/.gemini/` POSIX global paths and **never** automatically scans or exports local conversation history.
 
 ---
 
@@ -92,13 +92,13 @@ Default to **Single Thread**. Escalate only when a task satisfies the pattern pr
 
 ## Optional Future Installation & Standalone Usage
 
-This repository is **not auto-installed** anywhere. It never modifies `~/.agents/skills/`, `~/.gemini/config/skills/`, or `~/.gemini/` global configuration. Choose any opt-in usage mode below when ready:
+This repository is **not auto-installed** anywhere (POSIX scope: it never modifies `~/.agents/skills/`, `~/.gemini/config/skills/`, or `~/.gemini/` global configuration). Choose any opt-in usage mode below when ready:
 
 1. **Standalone Prompt Copy-Paste (Zero Install):** Copy any template directly from `prompts/*.md` into an Antigravity thread.
 2. **Workspace-Local Skill Copy / Symlink:** Copy or symlink individual `skills/<name>/` directories into a target project's `.agents/skills/` folder (skills include inline standalone fallbacks if `agents/` is not present). Do not copy into `~/.agents/skills/` unless you explicitly want global installation.
 3. **Optional Future Plugin Install:** Validate or install the full bundle only when desired:
-   - Validate locally: `agy plugin validate --strict /Users/ruslan/Downloads/rnd_prompts`
-   - Install via CLI: `agy plugin install /Users/ruslan/Downloads/rnd_prompts`
+   - Validate locally: `agy plugin validate --strict <plugin-dir>`
+   - Install via CLI: `agy plugin install <plugin-dir>`
    - Or copy the package into a workspace `.agents/plugins/` directory.
 
 ---

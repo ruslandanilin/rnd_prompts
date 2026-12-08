@@ -34,19 +34,20 @@ Each workflow is evaluated against five uniform dimensions:
 1. **Core Problem & Usefulness:**
    High-throughput agentic coding naturally over-produces code—exemplified by YK's 80k-LOC C++ demo (`docs/source-analysis.md`: *"If a person wrote this, it would probably be a little bit smaller than 80,000 lines of code"*). Agents leave behind speculative abstractions, redundant wrapper layers, duplicated helpers, and over-mocked tests that pass CI while bloating maintenance cost. The user's deslop prompt attacks this directly by asking *what is awkward architecturally* and *where complexity can be collapsed or tree-shaken*. Pairing it with **distinct model families** prevents a single model family from excusing its own stylistic habits (`arXiv:2404.13076`).
 
-2. **Research & Skill Grounding — Key Innovation (Two-Stage Separation + ROI Reconciliation):**
-   - **Stage 1 (Parallel Orthogonal Lenses — Strict Axis Separation):** Following `doi:10.1109/32.391380` (`~35%` more defects with specialized perspectives), `arXiv:2308.07201` (ChatEval multi-role debate), and `arXiv:2404.18796` (PoLL diverse model families), Stage 1 assigns separate read-only reviewers across distinct model families:
-     - *Deslop & Simplification* ([`agents/deslop-simplifier.md`](../agents/deslop-simplifier.md)): owns the verbatim user deslop prompt plus classic smells (`Speculative Generality`, `Middle Man`, `Duplicated Code`, `Data Clumps`, overwrought tests).
-     - *Architecture & Spec Alignment*: evaluates natural module structure, seam depth, and fidelity to the verbatim user ask (Pattern 6).
-     - *Edge Cases, Correctness & Security*: catches boundary bugs, concurrency hazards, and brittle assertions.
-     - Each lens stays strictly separate during Stage 1, obeys **"The repo overrides"** and **"Always a judgement call"** (skipping checks already enforced by linters/CI), and caps output at `<400 words`.
-   - **Stage 2 (Coordinator Reconciliation & ROI Gate):** Raw Pattern 5 leaves the human or builder to wade through overlapping or contradictory reviewer lists and risks infinite fix-review loops. Stage 2 ([`agents/review-reconciler.md`](../agents/review-reconciler.md)) intentionally reconciles across families at the synthesis boundary: deduplicating overlap, noting **Consensus** vs **Dissent**, scoring **Impact vs. Blast Radius/Churn**, and triaging every item into **`Worth Doing Now` / `Defer (Track)` / `Skip (Churn)`**.
+2. **Research & Skill Grounding — Key Innovation (Three-Stage Separation, Peer Push-Back & Approved ROI Reconciliation):**
+   - **Stage 1 (Parallel Orthogonal Lenses — Strict Axis Separation, No Anchoring):** Following `doi:10.1109/32.391380` (`~35%` more defects with specialized perspectives), `arXiv:2308.07201` (ChatEval multi-role debate), and `arXiv:2404.18796` (PoLL diverse model families), Stage 1 assigns separate read-only reviewers across distinct model families (`/deslop-review` runs 4 lenses—`@deslop`, `@arch`, `@edges`, `@security-tests`—while [`prompts/deslop-multi-family-review.md`](../prompts/deslop-multi-family-review.md) offers a compact 3-worker mapping `@simplifier`, `@architect`, and `@skeptic` combining Lenses 3+4):
+     - *Lens 1 — Deslop & Simplification* (`@deslop` / `@simplifier`, [`agents/deslop-simplifier.md`](../agents/deslop-simplifier.md)): owns the verbatim user deslop prompt plus classic smells (`Speculative Generality`, `Middle Man`, `Duplicated Code`, `Data Clumps`, overwrought tests).
+     - *Lens 2 — Architecture & Seams* (`@arch` / `@architect`): evaluates natural module structure, seam depth, coupling, and fidelity to the verbatim user ask (Pattern 6).
+     - *Lenses 3 & 4 — Edge Cases, Security & Test Integrity* (`@edges` + `@security-tests`, or combined `@skeptic`): catches boundary/concurrency bugs, spec drift, security hazards, and tautological or weakened assertions.
+     - Each lens inspects the diff independently without anchoring on peer posts during Stage 1, obeys **"The repo overrides"** and **"Always a judgement call"** (skipping checks already enforced by linters/CI), and caps output at `<400 words`.
+   - **Stage 2 (Bounded Cross-Family Peer Push-Back — `/swarm` Mode, Max 2 Rounds):** Before reconciliation, `/swarm` reviewers cross-examine each other's `#seq` proposals directly via `@mentions` (skipped in one-shot `invoke_subagent` / `/run-workflow` fallbacks or when all lenses report `NO_FINDINGS` to avoid coordination tax). Reviewers challenge fake simplification (new layers/indirection or over-DRYing), unsafe cuts (dropped edge/error/security invariants or weakened behavioral assertions), and low-ROI churn, forcing each challenged author to **`concede`**, **`refine`**, or record **`unresolved dissent`**.
+   - **Stage 3 (Coordinator Reconciliation, ROI Gate & Step 5 Approval Gate):** Raw Pattern 5 leaves the human or builder to wade through overlapping or contradictory reviewer lists and risks infinite fix-review loops. Stage 3 ([`agents/review-reconciler.md`](../agents/review-reconciler.md)) reconciles Stage 1 findings and Stage 2 push-back outcomes at the synthesis boundary: deduplicating overlap, honoring concessions/refinements, preserving **Consensus** vs **Unresolved Dissent**, scoring **Impact vs. Blast Radius/Churn**, and triaging every item into **`Worth Doing Now` / `Defer (Track)` / `Skip / Churn`**. Under `/deslop-review` **Step 5**, the workflow pauses at an **explicit user approval gate** before modifying files (unless immediate fixes were requested), applies *only* `Worth Doing Now` edits, re-runs deterministic tests, and caps total review rounds at **2**.
 
 3. **Failure Modes & Anti-Patterns:**
    - **Destructive simplification:** Deleting necessary defensive validation, error context, or public API stability in the name of brevity.
    - **Over-DRYing (`Speculative Generality` in reverse):** Merging two coincidentally similar branches into a leaky shared abstraction.
    - **Un-triaged reviewer noise / bikeshedding:** Acting on every minor style preference across 3 model families without an ROI gate.
-   - **Infinite review loops:** Re-running Pattern 5 endlessly; mitigated by capping fix-verify cycles at **2–3 rounds**.
+   - **Infinite review loops:** Re-running Pattern 5 endlessly; mitigated by capping fix-verify cycles at **max 2 rounds**.
 
 4. **When to Skip:**
    - Trivial `<30`-line single-file fixes.
@@ -89,7 +90,7 @@ Each workflow is evaluated against five uniform dimensions:
 4. **When to Skip:**
    - Purely exploratory UI/visual layout spikes where requirements are emergent.
    - Documentation, prose, or non-executable configuration edits.
-   - Open-ended architectural/design choices lacking an executable pass/fail oracle (run [`/council-design`](../skills/council-design/SKILL.md) first).
+   - Open-ended architectural/design choices lacking an executable pass/fail oracle (run [`/system-design-first`](../skills/system-design-first/SKILL.md) or [`/council-design`](../skills/council-design/SKILL.md) first).
    - Trivial 1-line fixes where an existing failing test is already verified Red.
 
 5. **Antigravity Integration Design:**
@@ -146,7 +147,7 @@ Each workflow is evaluated against five uniform dimensions:
 When tackling substantial features or subsystems (Pattern 7 + daily workflows), the components compose into a single disciplined lifecycle:
 
 ```text
-1. Frame & Design       --> /plan /grill-me (small/medium) OR /council-design (open-ended architecture, Pattern 4 + Pattern 6)
+1. Frame & Design       --> /plan /grill-me (small/medium), /system-design-first (read-only codebase-first design interview & plan), OR /council-design (open-ended architecture, Pattern 4 + Pattern 6)
         |
         v
 2. Lock Red Seam        --> /red-green-verify Phase A (1-3 vertical seam checks, verbatim Red output, optional independent-verifier lock)
@@ -155,7 +156,7 @@ When tackling substantial features or subsystems (Pattern 7 + daily workflows), 
 3. Build to Green       --> Single Thread, Pattern 1/2 (/swarm + Pattern 6 verbatim briefs), OR /best-of-n Phase B (Pattern 3 worktrees)
         |
         v
-4. Deslop & ROI Triage  --> /deslop-review (Pattern 5 multi-family read-only lenses + review-reconciler Worth-Doing gate, max 2-3 rounds)
+4. Deslop & ROI Triage  --> /deslop-review (Pattern 5 multi-family lenses + Stage 2 peer push-back + review-reconciler ROI & Step 5 approval gate, max 2 rounds)
         |
         v
 5. Periodic Capture     --> /learn (project/agent rules in AGENTS.md) + /goated-prompts (personal prompt craft from user-supplied transcripts)

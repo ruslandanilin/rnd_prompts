@@ -24,10 +24,10 @@ Pair your simplification/deslop review prompt with **Pattern 5 (Team of Reviewer
 
 Read [reviewer-lenses.md](references/reviewer-lenses.md) for the full lens briefs, push-back rules, and output contract. Every reviewer runs read-only (`workspace: "inherit"`), inspects the diff **independently before reacting to peer posts**, and receives **Pattern 6 verbatim inputs**: (1) the verbatim deslop review prompt above, (2) the original task request verbatim (if known), (3) the exact diff/file scope, and (4) its single assigned lens brief + 4-field output contract (`Claim`, `Evidence file:line`, `Severity`, `Proposed Action`).
 
-- **Lens 1 (`deslop-simplifier`, Reviewer Family A):** Simplification, deslop, tree-shaking, natural structure, overwrought logic **and overwrought tests**. Uses [deslop-simplifier.md](../../agents/deslop-simplifier.md).
-- **Lens 2 (`arch`, Reviewer Family B):** Architectural awkwardness, seams, module depth, coupling, and API/UX ergonomics.
-- **Lens 3 (`edges`, Reviewer Family C or A):** Boundary/error/concurrency edge cases and spec-to-diff faithfulness.
-- **Lens 4 (`security-tests`, Reviewer Family B or C):** Test integrity (anti-tautology, anti-weakening, failure-path checks) plus security & trust boundaries (expand security depth when the diff touches auth, parsing, network, I/O, secrets, or shell execution).
+- **Lens 1 (`@deslop` / `deslop-simplifier`, Reviewer Family A):** Simplification, deslop, tree-shaking, natural structure, overwrought logic **and overwrought tests**. Uses `../../agents/deslop-simplifier.md` (mapped as `@simplifier` in the compact 3-worker prompt `../../prompts/deslop-multi-family-review.md`).
+- **Lens 2 (`@arch`, Reviewer Family B):** Architectural awkwardness, seams, module depth, coupling, API/UX ergonomics, and spec alignment (mapped as `@architect` in the 3-worker prompt).
+- **Lens 3 (`@edges`, Reviewer Family C or A):** Boundary/error/concurrency edge cases and spec-to-diff faithfulness.
+- **Lens 4 (`@security-tests`, Reviewer Family B or C):** Test integrity (anti-tautology, anti-weakening, failure-path checks) plus security & trust boundaries (expand security depth when the diff touches auth, parsing, network, I/O, secrets, or shell execution). *(In the compact 3-worker standalone prompt `../../prompts/deslop-multi-family-review.md`, `@skeptic` combines Lenses 3 + 4 into one Reviewer Family C slot.)*
 
 ### Antigravity Dispatch Options
 
@@ -41,7 +41,7 @@ Read [reviewer-lenses.md](references/reviewer-lenses.md) for the full lens brief
   ```
   Wait via `swarm_wait` until all 4 post `[done]` (ensure every brief instructs each worker to prefix its final Stage 1 post with `[done]` so `swarm_wait` does not stall); inspect board posts via `read_board` without summarizing them prematurely.
 - **Mode B — Parallel `invoke_subagent` (Lightweight / Single-Family Fallback):**
-  Invoke [deslop-simplifier.md](../../agents/deslop-simplifier.md) for Lens 1 and 3 fresh read-only subagents concurrently for Lenses 2–4 (`workspace: "inherit"`, `write_file`/`edit_file` omitted). Skip Step 3 peer push-back to avoid coordination tax.
+  Invoke `../../agents/deslop-simplifier.md` for Lens 1 and 3 fresh read-only subagents concurrently for Lenses 2–4 (`workspace: "inherit"`, `write_file`/`edit_file` omitted). Skip Step 3 peer push-back to avoid coordination tax.
   *Standalone fallback (if `../../agents/*.md` is absent):* Paste the Lens 1 brief from [reviewer-lenses.md](references/reviewer-lenses.md) inline into a fresh read-only subagent.
 - **Mode C — `/run-workflow` (Scripted Fan-Out + Structured Schema):**
   Run `await parallel([lens1, lens2, lens3, lens4], lambda l: agent(l.prompt, type_name="deslop-simplifier" if l.id == "deslop" else "self", workspace="inherit", model=..., schema=LENS_SCHEMA))` followed by `await agent(..., type_name="review-reconciler", workspace="inherit", schema=RECONCILE_SCHEMA)`. Skip Step 3 peer push-back.
@@ -60,7 +60,7 @@ Once all 4 Stage 1 reports are posted in Mode A (`/swarm`), kick off a bounded r
 
 ## Step 4 — Coordinator Reconciliation Pass (Mandatory Before Edits)
 
-Feed all 4 **unmodified** lens reports, any Step 3 push-back resolutions (`#seq` pointers in `/swarm` mode), repo standards, and the Worth-Doing ROI rubric from [reviewer-lenses.md](references/reviewer-lenses.md) into [review-reconciler.md](../../agents/review-reconciler.md) (or a fresh `@reconciler` swarm worker on a strong reasoning model reading the `#seq` posts directly).
+Feed all 4 **unmodified** lens reports, any Step 3 push-back resolutions (`#seq` pointers in `/swarm` mode), repo standards, and the Worth-Doing ROI rubric from [reviewer-lenses.md](references/reviewer-lenses.md) into `../../agents/review-reconciler.md` (or a fresh `@reconciler` swarm worker on a strong reasoning model reading the `#seq` posts directly).
 
 - *Standalone fallback (if `../../agents/review-reconciler.md` is absent):* Spawn a fresh read-only subagent with the inline ROI Triage Rubric and conflict rules from [reviewer-lenses.md](references/reviewer-lenses.md) (preferred over inline reconciliation in the Builder thread to avoid anchoring bias; run inline only if subagent dispatch is unavailable).
 - **Completion gate:** Zero source or test files may be edited until reconciliation outputs `Summary & Model Families Run`, `Worth Doing Now`, `Resolved Conflicts & Dissenting Views`, `Defer`, and `Skip / Churn` (including items dropped in push-back and why).
@@ -74,5 +74,5 @@ Feed all 4 **unmodified** lens reports, any Step 3 push-back resolutions (`#seq`
 ## Cross-References
 
 - Local reference: [reviewer-lenses.md](references/reviewer-lenses.md)
-- Agents: [deslop-simplifier.md](../../agents/deslop-simplifier.md), [review-reconciler.md](../../agents/review-reconciler.md)
+- Agents: `../../agents/deslop-simplifier.md`, `../../agents/review-reconciler.md`
 - Optional package peers: `../../prompts/deslop-multi-family-review.md`, `../../docs/workflow-evaluations.md`, `/red-green-verify`, `/council-design`

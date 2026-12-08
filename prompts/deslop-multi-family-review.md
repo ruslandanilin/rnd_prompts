@@ -16,19 +16,19 @@ Standalone prompt combining the user's simplification/deslop review directive wi
 - `[TEST_COMMAND]`: Runnable verification command after applying accepted fixes.
 
 ## Antigravity Invocation
-- **Option 1 (Slash Skill — Recommended):** Run `/deslop-review [TARGET_SCOPE]` ([`skills/deslop-review/SKILL.md`](../skills/deslop-review/SKILL.md)).
-- **Option 2 (`/swarm` Multi-Family with Peer Push-Back):** Check live models via `swarm{action:"models"}` and assign distinct model families to read-only workers (`workspace: "inherit"`): `@simplifier` (Family A), `@architect` (Family B), `@skeptic` / `@edge-sec` (Family C), and `@reconciler` (Coordinator/Neutral Family). Run independent Stage 1 proposals first (no anchoring), then 1–2 bounded rounds of Stage 2 cross-family push-back via `@mentions` (`concede` / `refine` / `unresolved dissent`), then Stage 3 ROI reconciliation referencing `#seq` board pointers.
+- **Option 1 (Slash Skill — Full 4-Lens Roster, Recommended):** Run `/deslop-review [TARGET_SCOPE]` ([`skills/deslop-review/SKILL.md`](../skills/deslop-review/SKILL.md)), which dispatches all 4 granular lenses (`@deslop` Lens 1, `@arch` Lens 2, `@edges` Lens 3, `@security-tests` Lens 4).
+- **Option 2 (`/swarm` Compact 3-Worker Multi-Family Roster with Peer Push-Back):** Check live models via `swarm{action:"models"}` and assign 3 distinct model families to read-only workers (`workspace: "inherit"`): `@simplifier` (Family A = `/deslop-review` Lens 1 `@deslop`), `@architect` (Family B = Lens 2 `@arch`), and `@skeptic` (Family C = Lenses 3 + 4 combined: `@edges` + `@security-tests`), plus `@reconciler` (Coordinator/Neutral Family). Run independent Stage 1 proposals first (no anchoring), then 1–2 bounded rounds of Stage 2 cross-family push-back via `@mentions` (`concede` / `refine` / `unresolved dissent`), then Stage 3 ROI reconciliation referencing `#seq` board pointers. *(When 4 slots are available or a diff touches high-risk auth/parsing/I/O boundaries, split `@skeptic` into separate `@edges` and `@security-tests` workers matching `/deslop-review`.)*
 - **Option 3 (`/run-workflow` or Single-Family Fallback):** If only one model family is available or no shared board is active, spawn **fresh isolated read-only subagents** (`invoke_subagent` with [`agents/deslop-simplifier.md`](../agents/deslop-simplifier.md), or `parallel(..., workspace="inherit")`)—each with clean context and strictly one orthogonal lens—skip Stage 2 peer rounds to avoid coordination tax, and run a fresh [`agents/review-reconciler.md`](../agents/review-reconciler.md) pass.
 
 ## Model-Family Roles
 
-| Role | Responsibility | Model Assignment | Fallback (Single-Family Plan) |
+| Role (`3-Worker` ↔ `/deslop-review` `4-Lens` Map) | Responsibility | Model Assignment | Fallback (Single-Family Plan) |
 |---|---|---|---|
 | **Builder Family** | Authored the diff under review | Excluded from unblinded self-review | N/A |
-| **Reviewer Family A — `@simplifier` (Deslop & Simplification)** | Owns the verbatim user deslop prompt + complexity collapse ([`agents/deslop-simplifier.md`](../agents/deslop-simplifier.md)); pushes back on unnecessary indirection | Distinct Family A (e.g., `Gemini 4 Carbon` / `Neon`) | Fresh isolated read-only subagent |
-| **Reviewer Family B — `@architect` (Architecture & Spec Fidelity)** | Evaluates natural structure, seam depth, and fidelity to `[ORIGINAL_ASK_OR_SPEC]`; pushes back on coupling/grain violations | Distinct Family B (e.g., `Claude Opus / Sonnet 5.5`) | Fresh isolated read-only subagent |
-| **Reviewer Family C — `@skeptic` (Edge Cases, Security & Test Integrity)** | Audits failure paths, concurrency, security invariants, and test integrity; stress-tests peer proposals for unsafe cuts, over-DRYing, and low-ROI churn | Distinct Family C (e.g., `OpenAI` or different family/tier from A & B) | Fresh isolated read-only subagent |
-| **Coordinator / Reconciler** | Reconciles initial findings + push-back outcomes (`concede`/`refine`/`dissent`) and applies the ROI gate ([`agents/review-reconciler.md`](../agents/review-reconciler.md)) | Neutral/high-reasoning family | Fresh isolated read-only subagent |
+| **Reviewer Family A — `@simplifier` (`@deslop`, Lens 1)** | Owns the verbatim user deslop prompt + complexity collapse ([`agents/deslop-simplifier.md`](../agents/deslop-simplifier.md)); pushes back on unnecessary indirection | Distinct Family A (e.g., `Gemini 4 Carbon` / `Neon`) | Fresh isolated read-only subagent |
+| **Reviewer Family B — `@architect` (`@arch`, Lens 2)** | Evaluates natural structure, seam depth, and fidelity to `[ORIGINAL_ASK_OR_SPEC]`; pushes back on coupling/grain violations | Distinct Family B (e.g., `Claude Opus / Sonnet 5.5`) | Fresh isolated read-only subagent |
+| **Reviewer Family C — `@skeptic` (`@edges` + `@security-tests`, Lenses 3 + 4)** | Combines Lens 3 (edge/failure/concurrency paths & spec drift) + Lens 4 (security invariants & test integrity); stress-tests peer proposals for unsafe cuts, over-DRYing, and low-ROI churn | Distinct Family C (e.g., `OpenAI` or different family/tier from A & B) | Fresh isolated read-only subagent (or split into `@edges` + `@security-tests`) |
+| **Coordinator / Reconciler (`@reconciler`)** | Reconciles initial findings + push-back outcomes (`concede`/`refine`/`dissent`) and applies the ROI gate ([`agents/review-reconciler.md`](../agents/review-reconciler.md)) | Neutral/high-reasoning family | Fresh isolated read-only subagent |
 
 ## Prompt Template
 
@@ -45,10 +45,10 @@ Verbatim Original Ask (Pattern 6 — pass unedited to all agents):
 Repo Standards & Verification Command: [REPO_STANDARDS] | `[TEST_COMMAND]`
 Available Model Families: [AVAILABLE_FAMILIES]
 
-First check the available swarm models and spawn 3 read-only agents (`workspace: "inherit"`) on distinct model families (e.g., Gemini, Claude, OpenAI; if fewer than 3 families are available, spread across available families—or use fresh isolated single-family threads and report exact models run):
-1. `@simplifier` (Family A) — Deslop & tree-shake: find dead code, speculative abstractions, redundant wrappers, overwrought logic/tests, and concrete ways to inline or collapse complexity.
-2. `@architect` (Family B) — Structure, seams & spec fidelity: find what feels awkward architecturally, leaky boundaries, unnatural indirection, fights with repo grain, or drift from `[ORIGINAL_ASK_OR_SPEC]`.
-3. `@skeptic` (Family C) — Edge cases, security, test integrity & pragmatic push-back: catch boundary/security bugs and tautological/weakened tests, and stress-test peer proposals against broken invariants, unsafe cuts, over-DRYing, and low-ROI churn.
+First check the available swarm models and spawn 3 read-only agents (`workspace: "inherit"`) on distinct model families (e.g., Gemini, Claude, OpenAI; if fewer than 3 families are available, spread across available families—or use fresh isolated single-family threads and report exact models run; split `@skeptic` into separate `@edges` + `@security-tests` workers if 4 `/deslop-review` lenses are needed):
+1. `@simplifier` (Family A — `/deslop-review` Lens 1 `@deslop`) — Deslop & tree-shake: find dead code, speculative abstractions, redundant wrappers, overwrought logic/tests, and concrete ways to inline or collapse complexity.
+2. `@architect` (Family B — `/deslop-review` Lens 2 `@arch`) — Structure, seams & spec fidelity: find what feels awkward architecturally, leaky boundaries, unnatural indirection, fights with repo grain, or drift from `[ORIGINAL_ASK_OR_SPEC]`.
+3. `@skeptic` (Family C — `/deslop-review` Lenses 3+4 `@edges` + `@security-tests`) — Edge cases, security, test integrity & pragmatic push-back: catch boundary/security bugs and tautological/weakened tests, and stress-test peer proposals against broken invariants, unsafe cuts, over-DRYing, and low-ROI churn.
 
 Global rules: Repo standards (`[REPO_STANDARDS]`) override heuristics; skip formatting/lint already enforced by CI; cite verified `file:line`; do NOT edit any files during review.
 
@@ -97,7 +97,7 @@ Rules:
 
 #### Part 2 — Stage 1 Specialist Reviewer Prompts (Run in Parallel, Read-Only, No Anchoring)
 
-**Reviewer A (`@simplifier`) — Deslop & Simplification (`agents/deslop-simplifier.md`):**
+**Reviewer A (`@simplifier` / Lens 1 `@deslop`) — Deslop & Simplification (`agents/deslop-simplifier.md`):**
 ```prompt
 You are Reviewer A / `@simplifier` (Deslop & Simplification, read-only). Inspect `[TARGET_SCOPE]` independently against the verbatim ask below and answer the user's prompt directly:
 
@@ -112,7 +112,7 @@ Focus checklist:
 Rules: Repo standards override; skip formatting/lint already enforced by CI; cite exact `file:line`; strictly <400 words. Do NOT edit files or anchor on peer posts before posting your Stage 1 report.
 ```
 
-**Reviewer B (`@architect`) — Architecture & Spec Fidelity:**
+**Reviewer B (`@architect` / Lens 2 `@arch`) — Architecture & Spec Fidelity:**
 ```prompt
 You are Reviewer B / `@architect` (Architecture & Spec Alignment, read-only). Inspect `[TARGET_SCOPE]` independently against the verbatim ask:
 """
@@ -126,7 +126,7 @@ Evaluate:
 Rules: Repo standards override; cite exact `file:line`; strictly <400 words. Do NOT edit files or anchor on peer posts before posting your Stage 1 report.
 ```
 
-**Reviewer C (`@skeptic`) — Edge Cases, Security & Test Integrity:**
+**Reviewer C (`@skeptic` / Lenses 3+4 `@edges` + `@security-tests`) — Edge Cases, Security & Test Integrity:**
 ```prompt
 You are Reviewer C / `@skeptic` (Edge Cases, Security & Test Integrity, read-only). Inspect `[TARGET_SCOPE]` and test changes independently.
 Evaluate:

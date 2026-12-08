@@ -64,7 +64,7 @@ class TestTier4RubricAndCLI(unittest.TestCase):
         agents_count = components.get("agents", 0)
         self.assertIsInstance(skills_count, int)
         self.assertNotIsInstance(skills_count, bool)
-        self.assertGreaterEqual(skills_count, 6)
+        self.assertGreaterEqual(skills_count, len(h.EXPECTED_SKILLS))
         self.assertIsInstance(agents_count, int)
         self.assertNotIsInstance(agents_count, bool)
         self.assertGreaterEqual(agents_count, 3)
@@ -154,7 +154,14 @@ class TestTier4RubricAndCLI(unittest.TestCase):
 
         for prim in (r"/swarm", r"/run-workflow", r"SKILL\.md"):
             self.assertRegex(guide_doc, re.compile(prim, re.IGNORECASE))
-        for cmd in ("/council-design", "/best-of-n", "/red-green-verify", "/deslop-review", "/goated-prompts"):
+        for cmd in (
+            "/system-design-first",
+            "/council-design",
+            "/best-of-n",
+            "/red-green-verify",
+            "/deslop-review",
+            "/goated-prompts",
+        ):
             self.assertRegex(
                 orch_skill,
                 re.compile(r"(?<![A-Za-z0-9_/-])" + re.escape(cmd) + r"(?![A-Za-z0-9_-])"),
