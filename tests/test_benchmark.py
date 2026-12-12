@@ -1,6 +1,7 @@
 """Run the benchmark as an operator would, keeping answers outside task directories."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -119,3 +120,74 @@ class TestBenchmark(unittest.TestCase):
             with self.subTest(case=row["case"]):
                 self.assertEqual(row["changed_lines"], 0)
                 self.assertFalse(row["success"])
+
+    def test_prepare_and_score_utf8_under_ascii_locale(self):
+        env = dict(os.environ, LC_ALL="C", PYTHONUTF8="0")
+        script = get_target_root() / "scripts/benchmark.py"
+        prep = subprocess.run(
+            [sys.executable, "-B", str(script), "prepare", str(self.root),
+             "--case", "labels", "--case", "events", "--repeats", "1"],
+            env=env, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(prep.returncode, 0, prep.stderr)
+        for row in json.loads((self.root / "manifest.json").read_text(encoding="utf-8")):
+            folder = self.root / "runs" / row["id"]
+            if row["case"] == "labels":
+                (folder / "solution.py").write_text(
+                    "def solve(labels):\n"
+                    "    seen, out = set(), []\n"
+                    "    for s in labels:\n"
+                    "        t = s.strip()\n"
+                    "        k = t.casefold()\n"
+                    "        if t and k not in seen:\n"
+                    "            seen.add(k); out.append(t)\n"
+                    "    return out\n",
+                    encoding="utf-8",
+                )
+            else:
+                (folder / "response.md").write_text("Design — UTF-8 ß\n", encoding="utf-8")
+                rubric = self.root / "judge" / (row["id"] + ".json")
+                rubric.write_text(json.dumps(dict.fromkeys(json.loads(rubric.read_text(encoding="utf-8")), True)))
+            self.complete(row)
+        scored = subprocess.run(
+            [sys.executable, "-B", str(script), "score", str(self.root)],
+            env=env, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(scored.returncode, 0, scored.stderr)
+        report = json.loads(scored.stdout)
+        self.assertTrue(all(r["success"] for r in report["results"]))
+
+    def test_invalid_judge_rubric_exits_2_while_empty_design_fails_run(self):
+        self.cli("prepare", "--case", "events", "--repeats", "1")
+        rows = json.loads((self.root / "manifest.json").read_text(encoding="utf-8"))
+        first, second = rows
+        (self.root / "runs" / first["id"] / "response.md").write_text("", encoding="utf-8")
+        (self.root / "runs" / second["id"] / "response.md").write_text("valid design", encoding="utf-8")
+        self.complete(first)
+        self.complete(second)
+
+        ok_report = self.cli("score")
+        self.assertFalse(ok_report["results"][0]["success"])
+        self.assertIn("empty design", ok_report["results"][0]["reason"])
+        self.assertEqual(ok_report["ungraded"], [second["id"]])
+
+        (self.root / "runs" / first["id"] / "response.md").write_text("valid design", encoding="utf-8")
+        rubric_path = self.root / "judge" / (first["id"] + ".json")
+        valid_rubric = dict.fromkeys(json.loads(rubric_path.read_text(encoding="utf-8")), True)
+        bad_payloads = (
+            "{bad json",
+            json.dumps(["not", "a", "dict"]),
+            json.dumps({"durable deduplication": True}),
+            json.dumps({**valid_rubric, "ordering policy": "true"}),
+            json.dumps({**valid_rubric, "ordering policy": 1}),
+        )
+        script = get_target_root() / "scripts/benchmark.py"
+        for payload in bad_payloads:
+            with self.subTest(payload=payload):
+                rubric_path.write_text(payload, encoding="utf-8")
+                proc = subprocess.run(
+                    [sys.executable, "-B", str(script), "score", str(self.root)],
+                    capture_output=True, text=True, timeout=30,
+                )
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)

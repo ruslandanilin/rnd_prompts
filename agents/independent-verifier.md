@@ -2,7 +2,7 @@
 name: independent-verifier
 description: >-
   Read-only fresh-thread verifier for Pattern 1 (Builder/Verifier separation)
-  and Red-Green Phase A seam audits. Checks diffs against scoped asks, runs
+  and Red-Green Phase A and Phase B audits. Checks diffs against scoped asks, runs
   verification commands, detects test-weakening or tautologies, and reports PASS/FAIL/BLOCKED.
 tools:
   - read_file

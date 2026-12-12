@@ -1,6 +1,7 @@
 """Behavioral checks against real Git submissions and an executable oracle."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -130,3 +131,32 @@ class TestIndependentEvaluation(unittest.TestCase):
         for row in result["attempts"][:3]:
             self.assertIn("reason", row)
             self.assertNotIn("exit", row)
+
+    def test_output_patch_overrides_noprefix_gitconfig(self):
+        (self.repo / "sub").mkdir()
+        (self.repo / "sub" / "item.txt").write_text("before\n", encoding="utf-8")
+        self.git("add", "sub/item.txt")
+        self.git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "subfile")
+
+        (self.repo / "sub" / "item.txt").write_text("after\n", encoding="utf-8")
+        (self.repo / "answer").write_text("42\n", encoding="utf-8")
+        patch = self.git("diff", "--binary", "HEAD")
+        self.git("restore", "--source=HEAD", "--staged", "--worktree", ".")
+
+        fake_home = self.root / "home"
+        fake_home.mkdir()
+        (fake_home / ".gitconfig").write_text("[diff]\n\tnoprefix = true\n", encoding="utf-8")
+        bundle = self.root / "patches.json"
+        bundle.write_text(json.dumps({"patches": [patch, self.patch("43")]}), encoding="utf-8")
+        evaluator = get_target_root() / "skills/best-of-n/resources/evaluate.py"
+        out_patch = self.root / "noprefix-winner.patch"
+        proc = subprocess.run(
+            [sys.executable, "-B", str(evaluator), "--base", "HEAD", "--lock", "tests",
+             "--bundle", str(bundle), "--output", str(out_patch),
+             "--", sys.executable, "-B", "tests/check.py"],
+            cwd=self.repo, env=dict(os.environ, HOME=str(fake_home)),
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+        check = subprocess.run(["git", "apply", "--check", str(out_patch)], cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(check.returncode, 0, check.stderr)

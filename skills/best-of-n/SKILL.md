@@ -14,7 +14,7 @@ Pin the exact trusted Git commit including the tests. Reproduce the intended fai
 
 ## Generate patches only
 
-Use [the generator](resources/best_of_n_workflow.py) with `/run-workflow` from that baseline. Supply scoped `task`, `eval_command`, `locked_paths`, `n` and optionally `model_tier` and `higher_is_better`. Each author gets an isolated branch. The final JSON log contains the submitted diffs in `patches`. Save it unchanged as a private bundle. If logging patches is unsuitable, collect Git binary patches directly from separate worktrees instead. Never share a writable checkout.
+Use [the generator](resources/best_of_n_workflow.py) with `/run-workflow` from that baseline. Supply scoped `task`, `eval_command`, `locked_paths` and optionally `n` (2–5, default 3), `model_tier` and `higher_is_better`. Each author gets an isolated branch. The final JSON log contains the submitted diffs in `patches`. Save it unchanged as a private bundle. If logging patches is unsuitable, collect Git binary patches directly from separate worktrees instead. Never share a writable checkout.
 
 ## Independently replay and rank
 

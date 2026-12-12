@@ -120,7 +120,7 @@ IGNORED_LINK_SCHEMES = (
 )
 
 STUB_MARKER_RE = re.compile(
-    r"\b(TODO|TBD|placeholder|coming\s+soon|lorem\s+ipsum)\b",
+    r"\b(TODO|FIXME|TBD|placeholder|coming\s+soon|lorem\s+ipsum)\b",
     re.IGNORECASE,
 )
 
@@ -357,19 +357,7 @@ def _parse_frontmatter(text: str, bools: List[str]) -> Tuple[Dict[str, Any], str
     return data, body, errors
 
 
-def parse_yaml_frontmatter(text: str) -> Tuple[Dict[str, Any], str, List[str]]:
-    """Parse Markdown frontmatter, returning (data, body, errors)."""
-    return _parse_frontmatter(text, [])
-
-
-def find_unquoted_yaml11_booleans(text: str) -> List[str]:
-    """Return diagnostics for unquoted YAML 1.1 yes/on/no/off literals in frontmatter."""
-    bools: List[str] = []
-    _parse_frontmatter(text, bools)
-    return bools
-
-
-def parse_yaml_frontmatter_with_bool_warnings(text: str) -> Tuple[Dict[str, Any], str, List[str], List[str]]:
+def parse_frontmatter(text: str) -> Tuple[Dict[str, Any], str, List[str], List[str]]:
     """Parse frontmatter once, returning (data, body, errors, yaml11_bool_warnings)."""
     bools: List[str] = []
     data, body, errors = _parse_frontmatter(text, bools)
@@ -433,20 +421,9 @@ def scan_fences(text: str) -> Tuple[str, List[str], List[str]]:
     return "\n".join(stripped_out), fenced_blocks, fence_issues
 
 
-def analyze_fences(text: str) -> Tuple[str, List[str]]:
-    """Strip fenced code blocks and report fence issues."""
-    stripped, _, fence_issues = scan_fences(text)
-    return stripped, fence_issues
-
-
-def extract_fenced_blocks_in_text(text: str) -> List[str]:
-    """Return inner contents of fenced code blocks using CommonMark fence rules."""
-    return scan_fences(text)[1]
-
-
 def extract_headings_with_lines(text: str) -> List[Tuple[int, int, str]]:
     """Return list of (line_idx_0based, level, heading_title) outside fenced blocks."""
-    cleaned, _ = analyze_fences(text)
+    cleaned, _, _ = scan_fences(text)
     headings: List[Tuple[int, int, str]] = []
     for idx, line in enumerate(cleaned.split("\n")):
         m = re.match(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$", line)
@@ -562,7 +539,7 @@ def _parse_raw_link_target(raw_target: str) -> Optional[Tuple[str, str]]:
 
 def extract_markdown_links_and_fragments(text: str) -> List[Tuple[str, str]]:
     """Extract (path_only, fragment) pairs from inline links and [id]: reference definitions."""
-    cleaned, _ = analyze_fences(text)
+    cleaned, _, _ = scan_fences(text)
     pairs: List[Tuple[str, str]] = []
     raw_targets = [m.group(1) for m in re.finditer(r"^\s{0,3}\[[^\]]+\]:\s*(.+?)\s*$", cleaned, re.MULTILINE)]
     raw_targets += [m.group(1) for m in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", _strip_inline_code_spans(cleaned))]
@@ -644,9 +621,9 @@ def check_manifest(root: Path) -> List[str]:
         if not isinstance(sk, list):
             issues.append("{0}: 'skills' must be a list when present".format(rel))
         else:
-            joined = "\n".join(str(x) for x in sk)
+            declared = {Path(x.strip()).name for x in sk if isinstance(x, str) and x.strip()}
             for expected in EXPECTED_SKILLS:
-                if expected not in joined:
+                if expected not in declared:
                     issues.append("{0}: explicit 'skills' missing '{1}'".format(rel, expected))
 
     if data.get("logo") is not None:
@@ -686,12 +663,6 @@ def _check_symlink_containment(path: Path, resolved_root: Path, root: Path) -> O
     return None
 
 
-def _frontmatter_issues(rel: str, raw: str) -> Tuple[Dict[str, Any], str, List[str]]:
-    """Parse frontmatter and prefix parser errors / YAML 1.1 bool warnings with rel."""
-    data, body, errors, bools = parse_yaml_frontmatter_with_bool_warnings(raw)
-    return data, body, ["{0}: frontmatter: {1}".format(rel, e) for e in errors + bools]
-
-
 def check_skills(root: Path) -> List[str]:
     """Validate skills/ inventory, SKILL.md frontmatter, budgets, and companion files."""
     skills_dir = root / "skills"
@@ -715,8 +686,8 @@ def check_skills(root: Path) -> List[str]:
                 issues.append(err)
             continue
 
-        data, body, fm_issues = _frontmatter_issues(rel, raw)
-        issues.extend(fm_issues)
+        data, body, errors, bools = parse_frontmatter(raw)
+        issues.extend("{0}: frontmatter: {1}".format(rel, e) for e in errors + bools)
 
         name = data.get("name")
         if not isinstance(name, str) or not name:
@@ -773,7 +744,7 @@ def check_skills(root: Path) -> List[str]:
                         issues.append(r_err or "unable to read {0}".format(item_rel))
                         continue
                     if txt.lstrip("\ufeff").startswith("---"):
-                        fm_sub = parse_yaml_frontmatter(txt)[0]
+                        fm_sub = parse_frontmatter(txt)[0]
                         if any(k in fm_sub for k in (
                             "name", "description", "tools", "disable-model-invocation",
                             "model", "subagent", "mainAgent", "commandExecutionPolicy",
@@ -804,8 +775,8 @@ def check_agents(root: Path) -> List[str]:
             issues.append(err or "unable to read {0}".format(rel))
             continue
 
-        data, _, fm_issues = _frontmatter_issues(rel, raw)
-        issues.extend(fm_issues)
+        data, _, errors, bools = parse_frontmatter(raw)
+        issues.extend("{0}: frontmatter: {1}".format(rel, e) for e in errors + bools)
 
         name = data.get("name")
         if not isinstance(name, str) or name != agent_file.stem:
@@ -950,7 +921,7 @@ def check_prompts(root: Path) -> List[str]:
             issues.append("{0}: insufficient substance ({1} lines, {2} bytes)".format(rel, len(lines), n_bytes))
         if STUB_MARKER_RE.search(raw):
             issues.append("{0}: contains placeholder/stub marker".format(rel))
-        issues.extend("{0}: {1}".format(rel, fi) for fi in analyze_fences(raw)[1])
+        issues.extend("{0}: {1}".format(rel, fi) for fi in scan_fences(raw)[2])
 
         headings = extract_headings_with_lines(raw)
         if fname in STANDALONE_PROMPTS:
@@ -1007,7 +978,6 @@ def check_links_and_fences(root: Path) -> List[str]:
     """Verify relative Markdown links, heading anchors, 1-level skill resource depth, and fences."""
     issues: List[str] = []
     resolved_root = root.resolve()
-    has_tests_dir = (root / "tests").is_dir()
     slug_cache: Dict[Path, Set[str]] = {}
 
     def slugs_for(path: Path) -> Set[str]:
@@ -1029,7 +999,7 @@ def check_links_and_fences(root: Path) -> List[str]:
             issues.append(err or "unable to read {0}".format(rel))
             continue
         if not rel.startswith("prompts/"):  # prompts/ fences are reported by check_prompts
-            issues.extend("{0}: {1}".format(rel, fi) for fi in analyze_fences(raw)[1])
+            issues.extend("{0}: {1}".format(rel, fi) for fi in scan_fences(raw)[2])
 
         for path_only, fragment in extract_markdown_links_and_fragments(raw):
             if not path_only:
@@ -1038,14 +1008,11 @@ def check_links_and_fences(root: Path) -> List[str]:
                 continue
             target = (md_file.parent / path_only).resolve()
             try:
-                rel_to_root = target.relative_to(resolved_root)
+                target.relative_to(resolved_root)
             except ValueError:
                 issues.append("{0}: relative link escapes package root -> {1}".format(rel, path_only))
                 continue
             if not target.exists():
-                # Allow README links to tests/ when validating a stripped distribution copy lacking tests/
-                if rel == "README.md" and not has_tests_dir and rel_to_root.parts[:1] == ("tests",):
-                    continue
                 issues.append("{0}: broken relative link -> {1}".format(rel, path_only))
                 continue
             if fragment and target.is_file() and target.suffix.lower() == ".md":
@@ -1055,9 +1022,10 @@ def check_links_and_fences(root: Path) -> List[str]:
                 try:
                     rel_skill = target.relative_to(md_file.parent.resolve())
                 except ValueError:
-                    continue
-                if rel_skill.parts[:1] in (("references",), ("resources",)) and len(rel_skill.parts) > 2:
-                    issues.append("{0}: skill resource link exceeds 1-level depth -> {1}".format(rel, path_only))
+                    issues.append("{0}: skill link escapes skill directory -> {1}".format(rel, path_only))
+                else:
+                    if rel_skill.parts[:1] in (("references",), ("resources",)) and len(rel_skill.parts) > 2:
+                        issues.append("{0}: skill resource link exceeds 1-level depth -> {1}".format(rel, path_only))
     return issues
 
 
@@ -1153,6 +1121,12 @@ def check_history_and_global_isolation(root: Path) -> List[str]:
             ))
 
     resolved_root = root.resolve()
+    top_candidates = [root / "README.md", root / "plugin.json"] + sorted(root.glob("*.py"))
+    for p in top_candidates:
+        if p.exists() or p.is_symlink():
+            sym_err = _check_symlink_containment(p, resolved_root, root)
+            if sym_err:
+                issues.append(sym_err)
     for name in DELIVERABLE_DIRS:
         base = root / name
         for p in [base] + (sorted(base.rglob("*")) if base.is_dir() else []):

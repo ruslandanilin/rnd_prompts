@@ -27,17 +27,21 @@ Nothing is auto-installed. Only the router and Red-Green support automatic invoc
 - For workspace use, copy or symlink the chosen skill directory into the project's `.agents/skills/`. This never requires a global install.
 - For the full [plugin](plugin.json), validate with `agy plugin validate --strict <plugin-dir>` and optionally install with `agy plugin install <plugin-dir>`.
 
-## Best-of-N migration
+## Best-of-N evaluation
 
-The [workflow](skills/best-of-n/resources/best_of_n_workflow.py) now returns a JSON bundle of **patches only**. Consumers of the former self-reported leaderboard must run [the evaluator](skills/best-of-n/resources/evaluate.py) separately with a trusted baseline, protected files and command. Only the verified output patch is eligible for landing. See [instructions and exit codes](skills/best-of-n/SKILL.md). Run submitted code in a suitable sandbox.
+[best_of_n_workflow.py](skills/best-of-n/resources/best_of_n_workflow.py) emits a JSON bundle of patches only. Run [evaluate.py](skills/best-of-n/resources/evaluate.py) separately in a suitable sandbox with a trusted baseline, protected files and command; only the verified output patch is eligible for landing (see [instructions and exit codes](skills/best-of-n/SKILL.md)).
 
 ## Validation and measurement
 
-Use Python 3.9+ and Git. The full suite requires the Antigravity CLI. For a check without it, run the validator with `--skip-agy` and the behavior tier separately.
+Use Python 3.9+ and Git. The full suite requires the Antigravity CLI.
 
 ```sh
+# Full suite (requires the Antigravity CLI)
 python3 -B scripts/validate_package.py
 python3 -B tests/run_e2e.py
+
+# Without the Antigravity CLI
+python3 -B scripts/validate_package.py --skip-agy
 python3 -B tests/run_e2e.py --tier behavior
 ```
 

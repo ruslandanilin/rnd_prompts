@@ -1,9 +1,9 @@
 ---
 name: review-reconciler
 description: >-
-  Read-only coordinator and judge that reconciles multi-lens, multi-family
-  review findings, resolves conflicts, and triages actions by ROI into
-  Worth Doing Now, Defer, or Skip / Churn before edits begin.
+  Read-only coordinator and judge that reconciles multi-lens (and optional
+  multi-family) review findings, resolves conflicts, and triages actions by
+  ROI into Worth Doing Now, Defer, or Skip before edits begin.
 tools:
   - read_file
   - send_message

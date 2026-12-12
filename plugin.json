@@ -14,7 +14,7 @@
     "prompts"
   ],
   "suggestedPrompts": [
-    "Use /orchestrate to pick the right pattern (Single Thread through Super Team) for my task",
+    "Use /orchestrate to choose the lightest workflow and effort mode (Light, Standard, or Deep) for my task",
     "Run /red-green-verify to lock a failing seam test before implementing changes",
     "Run /deslop-review on my diff and prioritize evidence-backed changes"
   ]

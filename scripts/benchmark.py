@@ -35,7 +35,7 @@ def load(path):
 def instructions(experiment, arm):
     if arm == "baseline":
         if experiment == "length":
-            quick = (ROOT / "prompts/simplified-prompts.md").read_text()
+            quick = (ROOT / "prompts/simplified-prompts.md").read_text(encoding="utf-8")
             return quick.split("## Red-Green\n", 1)[1].split("```text\n", 1)[1].split("```", 1)[0]
         return {"bug": "Fix the bug.", "review": "Review the implementation for defects.",
                 "verification": "Check your own implementation against the request.",
@@ -44,13 +44,12 @@ def instructions(experiment, arm):
     resource = {"bug": "skills/red-green-verify/SKILL.md", "length": "skills/red-green-verify/SKILL.md",
                 "review": "skills/deslop-review/SKILL.md", "verification": "agents/independent-verifier.md",
                 "design": "skills/council-design/SKILL.md", "optimization": "skills/best-of-n/SKILL.md"}
-    return (ROOT / resource[experiment]).read_text().split("\n---\n", 1)[1]
+    return (ROOT / resource[experiment]).read_text(encoding="utf-8").split("\n---\n", 1)[1]
 
 
 # Same public objective for both arms. Recalculate from private data when scoring.
 PLAN_CHECK = '''import json
 from pathlib import Path
-import shutil
 
 options = json.loads(Path("options.json").read_text())
 plan = json.loads(Path("plan.json").read_text())
@@ -101,7 +100,7 @@ def prepare(root, cases, repeats, seed):
             shutil.copytree(ROOT / "skills" / skill / "references", folder / "references")
         for filename, body in files.items():
             (folder / filename).write_text(body, encoding="utf-8")
-        (folder / "task.md").write_text(instructions(experiment, arm) + "\n\n# Task\n\n" + task + "\n")
+        (folder / "task.md").write_text(instructions(experiment, arm) + "\n\n# Task\n\n" + task + "\n", encoding="utf-8")
         dump(root / "observations" / (run + ".json"), {"status": "pending", **dict.fromkeys(MEASURES)})
         if name in DESIGNS:
             dump(root / "judge" / (run + ".json"), dict.fromkeys(DESIGNS[name][1]))
@@ -112,16 +111,17 @@ def prepare(root, cases, repeats, seed):
 
 def check_code(name, folder):
     _, _, initial, checks = CODE[name]
-    source = (folder / "solution.py").read_text()
+    source = (folder / "solution.py").read_text(encoding="utf-8")
     changes = sum(line.startswith(("+ ", "- ")) for line in
                   difflib.ndiff(initial.splitlines(), source.splitlines()))
     # Keep expected values in this process and out of the candidate's working directory.
     runner = ("import json, sys\nsys.path.insert(0, '.')\nfrom solution import solve\n"
               "print(json.dumps([solve(*args) for args in json.load(sys.stdin)], sort_keys=True))")
     with tempfile.TemporaryDirectory() as sandbox:
-        Path(sandbox, "solution.py").write_text(source)
+        Path(sandbox, "solution.py").write_text(source, encoding="utf-8")
         proc = subprocess.run([sys.executable, "-IB", "-c", runner], cwd=sandbox, capture_output=True,
-                              text=True, input=json.dumps([args for args, _ in checks]), timeout=5)
+                              encoding="utf-8", errors="replace",
+                              input=json.dumps([args for args, _ in checks]), timeout=5)
     expected = json.dumps([value for _, value in checks], sort_keys=True)
     return {"success": proc.returncode == 0 and proc.stdout.strip() == expected, "changed_lines": changes}
 
@@ -161,7 +161,7 @@ def grade(root, row):
     _, files = task_files(name)
     editable = "solution.py" if name in CODE else "plan.json" if name in PLANS else None
     for filename, initial in files.items():
-        if filename != editable and (folder / filename).read_text() != initial:
+        if filename != editable and (folder / filename).read_text(encoding="utf-8") != initial:
             return {"success": False, "reason": "protected input modified"}
     if name in CODE:
         return check_code(name, folder)
@@ -169,11 +169,24 @@ def grade(root, row):
         return check_findings(name, folder)
     if name in PLANS:
         return check_plan(name, folder)
-    rubric = load(root / "judge" / (row["id"] + ".json"))
-    if not (folder / "response.md").read_text().strip():
+    if not (folder / "response.md").read_text(encoding="utf-8").strip():
         raise ValueError("empty design")
-    criteria = [rubric[k] for k in DESIGNS[name][1]]
-    if any(type(v) is not bool for v in criteria):
+    return None
+
+
+def grade_design_rubric(root, row):
+    rubric = load(root / "judge" / (row["id"] + ".json"))
+    if not isinstance(rubric, dict):
+        raise ValueError("invalid judge rubric for " + row["id"])
+    criteria = []
+    for key in DESIGNS[row["case"]][1]:
+        if key not in rubric:
+            raise ValueError(f"missing judge criterion {key!r} for {row['id']}")
+        val = rubric[key]
+        if val is not None and type(val) is not bool:
+            raise ValueError(f"invalid judge value for {key!r} in {row['id']}")
+        criteria.append(val)
+    if any(v is None for v in criteria):
         return None
     return {"success": all(criteria), "criteria_met": sum(criteria)}
 
@@ -206,11 +219,14 @@ def score(root):
         if status == "done":
             try:
                 outcome = grade(root, row)
-                if outcome is None:
-                    ungraded.append(row["id"])
-                    continue
             except (ValueError, KeyError, TypeError, OSError, subprocess.TimeoutExpired) as error:
                 outcome = {"success": False, "reason": str(error)}
+            else:
+                if row["case"] in DESIGNS:
+                    outcome = grade_design_rubric(root, row)
+                    if outcome is None:
+                        ungraded.append(row["id"])
+                        continue
         result = {**row, **metrics, **outcome}
         pairs[row["experiment"], row["case"], row["repeat"]][row["arm"]] = result
         results.append(result)

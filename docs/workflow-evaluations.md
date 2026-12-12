@@ -31,7 +31,7 @@ python3 -B scripts/benchmark.py prepare /tmp/rnd-pilot --case limit --repeats 1
 python3 -B scripts/benchmark.py prepare /tmp/rnd-full --seed 42
 ```
 
-The target must be new. Omit `--case` for all 20 cases. The default three repeats per arm generate 120 assignments. Use `--help` for case names. The tasks are synthetic and small enough for a pilot. They do not represent production codebases.
+The target must be new. Omit `--case` for all 20 cases. The default three repeats per arm generate 120 assignments. Use `prepare --help` for case names. The tasks are synthetic and small enough for a pilot. They do not represent production codebases.
 
 | Experiment | Cases | Baseline | Challenger | Success criterion |
 |---|---:|---|---|---|

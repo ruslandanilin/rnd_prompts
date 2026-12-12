@@ -45,7 +45,8 @@ def measure(root, args, base, locks, patch=None):
     if patch is not None:
         git(root, "apply", "--index", "--whitespace=nowarn", "-", data=patch)
         check_locks(root, base, locks)
-        canonical = git(root, "diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", base)
+        canonical = git(root, "diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv",
+                        "--src-prefix=a/", "--dst-prefix=b/", base)
         if not canonical:
             raise ValueError("no effective changes")
 

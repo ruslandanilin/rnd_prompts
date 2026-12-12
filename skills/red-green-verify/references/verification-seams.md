@@ -47,4 +47,4 @@ When auditing a Phase B diff or scoring `/best-of-n` worktree candidates, treat 
 - Deleting, commenting out, or marking Phase A / regression tests as skipped (`skip`, `xfail`, `todo`).
 - Widening numeric tolerances, relaxing string matches to truthy checks, or dropping error-case assertions to make a failing run pass.
 - Replacing a real seam call with a mock that stubs out the behavior under test.
-- Modifying the locked Phase A eval script or test oracle inside `/best-of-n` candidate branches (the eval command must run unmodified from the base commit or locked Phase A diff).
+- Modifying the locked Phase A eval script or test oracle inside `/best-of-n` candidate branches (the locked check must be committed at the pinned base commit and run unmodified).
