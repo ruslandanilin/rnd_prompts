@@ -1069,8 +1069,11 @@ def check_python_files(root: Path) -> List[str]:
         issues.append("missing {0}".format(SELF_REL))
     elif not os.access(self_script, os.X_OK):
         issues.append("{0} is not executable (chmod +x required)".format(SELF_REL))
-    if not (root / "skills" / "best-of-n" / "resources" / "best_of_n_workflow.py").is_file():
-        issues.append("missing skills/best-of-n/resources/best_of_n_workflow.py")
+    for required in ("skills/best-of-n/resources/best_of_n_workflow.py",
+                     "skills/best-of-n/resources/evaluate.py",
+                     "scripts/benchmark.py", "scripts/benchmark_cases.py"):
+        if not (root / required).is_file():
+            issues.append("missing " + required)
 
     for py_file in (p for p in collect_deliverable_files(root) if p.suffix == ".py"):
         rel = py_file.relative_to(root).as_posix()

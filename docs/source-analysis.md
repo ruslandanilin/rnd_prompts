@@ -1,4 +1,8 @@
-# Source Analysis: Research-Backed Agent Orchestration Patterns
+# Source notes on agent orchestration
+
+## How to read the evidence
+
+This document records the original sources and examples, including their model names and historical prompts. The kit adapts them. Study results apply to specific tasks, models and comparison groups. They do not quantify the impact of these skills. See the [paired pilot](workflow-evaluations.md) for a way to test local outcomes.
 
 ## Executive Summary
 
@@ -16,7 +20,7 @@ This document synthesizes and reconciles the two primary Google Cloud orchestrat
 | Dimension | X Post / Article (`2123428849262248255`) | YouTube Video (`IA6tr2Vq-3s`, 14m26s) | Delta / Synthesis |
 |---|---|---|---|
 | **Title** | *5 agent orchestration patterns backed by research* | *7 agent orchestration patterns backed by research* | Video adds 2 practitioner/workflow patterns (#6, #7) + Single Thread baseline |
-| **Core Patterns** | Patterns 1–5 (building blocks) | Patterns 1–5 + Pattern 6 (*Pass Instructions Verbatim*) + Pattern 7 (*Super Team Agent Loop*) | Patterns 1–5 are individually research-backed; #6 & #7 solve multi-thread coordination and lifecycle composition |
+| **Core Patterns** | Patterns 1–5 (building blocks) | Patterns 1–5 + Pattern 6 (*Pass Instructions Verbatim*) + Pattern 7 (*Super Team Agent Loop*) | Related studies motivate patterns 1–5. Patterns 6 and 7 are practitioner proposals. |
 | **Visual Diagrams** | 8 embedded images (`x_p1.jpg`–`x_p5.jpg`, `x_google_mit_chart.png`, `x_flowchart.jpg`, `HXfud6qWMAAeEsl.jpg`) | Flowchart walkthrough (`08:42`), logo demo, C++ engine demo (`12:02`–`14:04`) | Video adds live narration, chess analogy (`04:17`), 2-round logo evolution (`06:35`), and 80k-LOC demo |
 | **Anti-Patterns Named** | Implicit in Pattern 1 & Pattern 2 caveats | Explicit **coordination tax** (`00:56`–`01:44`) & **middle-manager tax** (`09:20`–`10:15`) | Explains *why* naive multi-agent swarms and summarizing coordinators fail |
 | **Empirical Caveats** | Cites 11 studies across Patterns 1–5 | Explicit `11:48` caveat on Pattern 7 + candid LOC bloat observation (`13:51`) | Pattern 7 is an empirical composition; raw output bloat motivates an explicit Deslop/ROI gate |
@@ -42,12 +46,12 @@ This document synthesizes and reconciles the two primary Google Cloud orchestrat
 YK invokes the classic software engineering adage: *"if one developer is able to solve a problem or build a project in one month, two developers will be able to solve the same problem in two months."* Multi-agent setups pay this **coordination tax** whenever subagents contend for shared state or sequential reasoning:
 - **Overlapping code edits:** `arXiv:2601.13295` (*CooperBench*) finds **~30% lower success rates** when agents work together on potentially conflicting/overlapping code versus one agent doing both parts.
 - **Sequential planning:** `doi:10.1038/s42256-026-01268-y` shows **-39% to -70% performance degradation** when steps depend sequentially on prior steps (*PlanCraft*), even though the same centralized multi-agent setup gains **up to +80.8%** on parallelizable financial analysis.
-- **Small localized bug fixes:** `arXiv:2610.10263` documents **13 concurrency failure modes** (shared-state corruption, straggler overwrites, synchronization errors) and confirms parallel subagents hurt short, bounded bug-fix tasks via overhead and context pollution.
+- **Small localized bug fixes:** `arXiv:2610.10263` documents **13 concurrency failure modes** (shared-state corruption, straggler overwrites, synchronization errors) and reports that parallel subagents hurt short, bounded bug-fix tasks in that setting via overhead and context pollution.
 
 ### 2. The Middle-Manager Tax (`09:20`–`10:15`)
 When managing multiple parallel threads manually, YK experienced context mix-ups and occasionally sent instructions to the wrong thread (`09:26`–`09:43`). Delegating coordination to a manager agent introduced a second failure mode—the **middle-manager problem**:
-- A coordinator agent that **paraphrases or summarizes** the user's request before forwarding it to worker threads silently drops edge constraints, exact terminology, tone, and subtle problem framing.
-- Workers solve the coordinator's lossy summary rather than the user's actual request—solved operationally by **Pattern 6 (Pass Instructions Verbatim)**.
+- A coordinator agent that **paraphrases or summarizes** the user's request before forwarding it to worker threads can drop edge constraints, exact terminology, tone, and subtle problem framing.
+- Workers can optimize for a lossy summary. Pattern 6 suggests quoting constraints where exact wording matters.
 
 ---
 
@@ -64,21 +68,21 @@ When managing multiple parallel threads manually, YK experienced context mix-ups
 - **Mechanism & Data Flow:** The main Builder thread implements the change and passes the diff plus the original ask to a **fresh, read-only Verifier subagent**. The Verifier inspects the diff and runs checks without editing code, reporting discrepancies back to the Builder (`"The verifier did not write the code"`).
 - **Verbatim Original Prompt (X Post):**
   > Start one fresh subagent as a read-only verifier. Have it check whether this diff does what I asked for.
-- **Empirical Nuances:** Eliminates same-thread anchoring and self-preference bias (`arXiv:2310.01798`, `arXiv:2404.13076`). Overkill for trivial edits or when an exhaustive compiler/test suite already serves as an external oracle.
+- **Empirical Nuances:** A fresh context may reduce anchoring. Self-preference can persist (`arXiv:2310.01798`, `arXiv:2404.13076`). Overkill for trivial edits or when an exhaustive compiler/test suite already serves as an external oracle.
 
 ### Pattern 2: Split Work into Lanes
 - **Origin:** X Article + YouTube Video (`02:32`–`03:44`) + `x_p2.jpg` + `x_google_mit_chart.png`.
 - **Mechanism & Data Flow:** The main thread decomposes a cleanly separable task into **non-overlapping file/folder boundaries** (e.g., `web/`, `api/`, `docs/`), spawns parallel lane workers that edit *only* their assigned paths, and performs an integration check once all lanes complete.
 - **Verbatim Original Prompt (X Post):**
   > Start three subagents in parallel: one for the frontend in web/, one for the backend in api/, and one for docs in docs/. Each one edits only files in its own folder. When all three finish, check that the parts work together.
-- **Empirical Nuances:** Video (`03:16`) contrasts parallelizable lanes against sequential house building (foundation → columns → roof). Productivity rises (`+80.8%`) *only* when lanes are genuinely independent; overlapping edits drop success `~30%` (`arXiv:2601.13295`) and sequential dependencies drop `-39% to -70%` (`doi:10.1038/s42256-026-01268-y`).
+- **Empirical Nuances:** Video (`03:16`) contrasts parallelizable lanes against sequential house building (foundation → columns → roof). The reported `+80.8%` result concerns parallelizable financial analysis. The separate overlapping coding benchmark reports a `~30%` success drop (`arXiv:2601.13295`) and sequential dependencies drop `-39% to -70%` (`doi:10.1038/s42256-026-01268-y`).
 
 ### Pattern 3: Best of N
 - **Origin:** X Article + YouTube Video (`03:45`–`05:05`) + `x_p3.jpg`.
 - **Mechanism & Data Flow:** Rather than manually reverting and retrying serially, the main thread spawns **N parallel isolated workers** (e.g., separate Git worktrees) tackling the same hard task, runs a deterministic test suite or eval across all N attempts, and keeps only the highest-scoring solution.
 - **Verbatim Original Prompt (X Post):**
   > Run five subagents in parallel on Gemini 4 Hydrogen, each trying to optimize this in its own worktree. Score each attempt on the evals, pick the best one, and tell me the result.
-- **Empirical Nuances:** Video (`04:17`–`04:42`) illustrates Pattern 3 via chess engines playing against each other for deterministic win/loss scoring, and explicitly warns: *"without automatic checks, it is still effective, but less so."* Supported by AlphaCode (`arXiv:2203.07814`) and *Large Language Monkeys* (`arXiv:2407.21787`: SWE-bench Lite jumps `15.9% → 56%` with automatic tests, while majority vote/reward models plateau without them).
+- **Empirical Nuances:** Video (`04:17`–`04:42`) illustrates Pattern 3 via chess engines playing against each other for deterministic win/loss scoring, and explicitly warns: *"without automatic checks, it is still effective, but less so."* Supported by AlphaCode (`arXiv:2203.07814`) and *Large Language Monkeys* (`arXiv:2407.21787`: [paper](https://arxiv.org/abs/2407.21787)). On SWE-bench Lite the reported coverage rose from 15.9% with one sample to 56% with 250. Coverage counts tasks solved by any sample. It cannot predict whether this kit selects a correct patch from three attempts (see the citation table).
 
 ### Pattern 4: Council of Models
 - **Origin:** X Article + YouTube Video (`05:06`–`06:56`) + `x_p4.jpg` + `HXfud6qWMAAeEsl.jpg`.
@@ -89,24 +93,23 @@ When managing multiple parallel threads manually, YK experienced context mix-ups
 
 ### Pattern 5: Team of Reviewers
 - **Origin:** X Article + YouTube Video (`06:57`–`08:32`) + `x_p5.jpg`.
-- **Mechanism & Data Flow:** Spawn parallel **read-only** reviewers, each assigned **one narrow, orthogonal lens** (e.g., UX, code simplicity, edge cases, security). Fix what they report, then repeat with **fresh reviewers** until all approve.
+- **Mechanism & Data Flow:** Spawn parallel **read-only** reviewers, each assigned **one narrow, orthogonal lens** (e.g., UX, code simplicity, edge cases, security). The source suggests repeating until approval. The kit instead requires evidence, permission for edits and at most one verification pass.
 - **Verbatim Original Prompt (X Post):**
   > Start four read-only reviewers in parallel for UX, code simplicity, edge cases, and security. Fix what they report, then repeat with fresh reviewers until all four approve.
-- **Empirical Nuances:** Video (`07:58`–`08:10`) stresses adapting the lenses to the specific application and having the main thread synthesize reports. Backed by Porter et al. (`doi:10.1109/32.391380`: perspective roles find `~35%` more defects than checklists or ad-hoc review) and ChatEval (`arXiv:2308.07201`: multi-role referee teams outperform single/homogeneous judges).
+- **Empirical Nuances:** Video (`07:58`–`08:10`) stresses adapting the lenses to the specific application and having the main thread synthesize reports. Related work includes a human requirements-inspection study by Porter et al. (`doi:10.1109/32.391380`: perspective roles find `~35%` more defects than checklists or ad-hoc review) and ChatEval (`arXiv:2308.07201`: multi-role referee teams outperform single/homogeneous judges).
 
 ### Pattern 6: Pass Instructions Verbatim *(Video-Exclusive)*
 - **Origin:** YouTube Video (`09:20`–`11:03`).
-- **Mechanism & Data Flow:** Directly eliminates the **middle-manager tax**. When a coordinator delegates work to subagents or parallel workers, it quotes the user's raw prompt, constraints, or attached voice transcripts **verbatim** (`"YK said this exact thing..."`) before adding lane-specific file scope.
-- **Operational Formulation:** Wrap the raw user ask in a fenced `User Request (Verbatim)` block inside every subagent/swarm brief so no constraint, idiom, or negative boundary is lost through coordinator paraphrasing.
-- **Empirical Nuances:** Preserves intent and exact terminology across delegation hops; pair with concise lane pointers so workers receive both verbatim intent and bounded file scope.
+- **Mechanism & Data Flow:** Quoting material constraints verbatim may reduce losses during delegation. It does not guarantee correct interpretation.
+- **Operational Formulation:** Include only necessary, authorized context for the worker. Review its scope and acceptance criteria against the original task. Keep unrelated private history out of handoffs.
 
 ### Pattern 7: Super Team Agent Loop *(Video-Exclusive)*
 - **Origin:** YouTube Video (`11:03`–`14:04`).
 - **Mechanism & Data Flow:** Composes the building blocks sequentially across the full engineering lifecycle:
   1. **Pre-Code Design:** **Council of Models** (Pattern 4) for architecture and design decisions.
   2. **Implementation:** **Builder + Verifier** (Pattern 1, optionally combined with Pattern 2 lanes) to execute and verify changes.
-  3. **Post-Build Hardening:** **Team of Reviewers** (Pattern 5) looped across rounds until clean.
-- **Operational Formulation:** Three-stage gated pipeline (`Council Design` → `Verified Build` → `Multi-Lens Review Loop`) using Pattern 6 verbatim pass-through at each stage handoff.
+  3. **Post-Build Hardening:** **Team of Reviewers** (Pattern 5) with a fixed stopping rule in the kit.
+- **Operational Formulation:** Three-stage gated pipeline (`Council Design` → `Verified Build` → `Multi-Lens Review Loop`) using scoped handoffs within one shared budget.
 - **Empirical Nuances & Caveats:** Subject to the explicit `11:48` empirical caveat (components are research-backed; the composite loop is practitioner heuristic) and high token/LOC consumption (see the 80k-LOC demo below).
 
 ---
@@ -118,11 +121,11 @@ At `12:02`–`14:26` of the YouTube talk, YK demonstrates Pattern 7 by building 
 Crucially, YK offers a candid reflection at `13:51`:
 > *"If a person wrote this, it would probably be a little bit smaller than 80,000 lines of code."*
 
-This single observation captures the central operational risk of high-throughput multi-agent loops: **AI-generated over-production and architectural bloat**. Maximizing output volume without an explicit simplification gate leads to duplicated helpers, speculative abstractions, and overwrought tests. In this package, [`docs/workflow-evaluations.md`](workflow-evaluations.md) and [`/deslop-review`](../skills/deslop-review/SKILL.md) address this directly by embedding a dedicated **Simplification / Deslop lens** and a **cross-family ROI reconciler** as a mandatory convergence gate.
+This anecdote motivates checking for avoidable complexity. It does not measure how much code was unnecessary or whether a review would have improved it. [Deslop review](../skills/deslop-review/SKILL.md) asks for concrete evidence before removing code.
 
 ---
 
-## Verified Research Citations (All 11 Studies)
+## Research citations (11 studies)
 
 All 11 citations from the X article were independently verified against primary bibliographic records (arXiv abstracts and Crossref DOI metadata):
 
@@ -132,13 +135,13 @@ All 11 citations from the X article were independently verified against primary 
 | `arXiv:2404.13076` | Panickssery, Bowman, Feng, *LLM Evaluators Recognize and Favor Their Own Generations* (Apr 2024) | Pattern 1 & 4 | LLMs recognize their own outputs and exhibit linear correlation between self-recognition and self-preference bias. | Motivates fresh verifier threads, distinct model families, and blind judging (hidden model names). |
 | `arXiv:2601.13295` | Khatua et al., *CooperBench: Why Coding Agents Cannot be Your Teammates Yet* (Jan 2026) | Pattern 2 | Agents collaborating on potentially conflicting coding tasks achieve **~30% lower success rates** than one agent performing both tasks ("curse of coordination"). | Abstract states "over 600" collaborative coding tasks across 12 libraries / 4 languages; X post specifies `652` tasks (consistent). |
 | `doi:10.1038/s42256-026-01268-y` | Kim, Gu et al., *Capable language models can outgrow the benefits of collaboration* (*Nature Machine Intelligence*, Jul 2026) | Pattern 2 | Centralized MAS achieved **up to +80.8%** on parallelizable financial analysis, but **-39% to -70% degradation** on sequential planning (*PlanCraft*). | Google/MIT study; quantitative bounds match `x_google_mit_chart.png` verbatim. |
-| `arXiv:2610.10263` | Han Li et al., *When Sub-Agents Work in Parallel: The Promises and Pitfalls of Dynamic Concurrency in Long-Horizon Coding Tasks* (Oct 2026) | Pattern 2 | Across 354 tasks / 2,124 executions (Codex, Claude Code, Kimi Code), identifies **13 concurrency failure modes**; parallel subagents hurt short/bounded bug-fix tasks via coordination overhead and context pollution. | Confirms parallel lanes fail on localized bug fixes where context sharing outweighs concurrency gains. |
+| `arXiv:2610.10263` | Han Li et al., *When Sub-Agents Work in Parallel: The Promises and Pitfalls of Dynamic Concurrency in Long-Horizon Coding Tasks* (Oct 2026) | Pattern 2 | Across 354 tasks / 2,124 executions (Codex, Claude Code, Kimi Code), identifies **13 concurrency failure modes**; parallel subagents hurt short/bounded bug-fix tasks via coordination overhead and context pollution. | Suggests checking whether local fixes justify the coordination cost. |
 | `arXiv:2203.07814` | Li et al., *Competition-Level Code Generation with AlphaCode* (DeepMind, Feb 2022) | Pattern 3 | Large-scale sampling combined with execution-based filtering achieved **top 54.3%** average ranking on Codeforces competitions (>5,000 participants). | Classic empirical foundation for generate-and-filter via deterministic tests. |
-| `arXiv:2407.21787` | Brown et al., *Large Language Monkeys: Scaling Inference Compute with Repeated Sampling* (Jul 2024) | Pattern 3 | On SWE-bench Lite (DeepSeek-Coder-V2-Instruct), solve rate rose from **15.9% (1 sample) to 56% (250 samples)** with automatic tests. | Abstract notes majority vote and reward models "plateau beyond several hundred samples" without automatic checks; X post summarizes as "leveled off around 100 attempts." |
+| `arXiv:2407.21787` | Brown et al., *Large Language Monkeys: Scaling Inference Compute with Repeated Sampling* (Jul 2024) | Pattern 3 | On SWE-bench Lite (DeepSeek-Coder-V2-Instruct), coverage rose from **15.9% (1 sample) to 56% (250 samples)** with automatic tests. | Abstract notes majority vote and reward models "plateau beyond several hundred samples" without automatic checks; X post summarizes as "leveled off around 100 attempts." |
 | `arXiv:2406.04692` | Wang et al., *Mixture-of-Agents Enhances Large Language Model Capabilities* (Jun 2024) | Pattern 4 | Layered multi-LLM synthesis using prior-layer outputs achieved **65.1% on AlpacaEval 2.0**, outperforming GPT-4 Omni (`57.5%`). | Supports multi-model proposal + synthesis when no deterministic pass/fail test exists. |
-| `arXiv:2404.18796` | Verga et al., *Replacing Judges with Juries: Evaluating LLM Generations with a Panel of Diverse Models* (Cohere, Apr 2024) | Pattern 4 | Panel of diverse LLM judges (PoLL) across disjoint model families outperformed a single large judge, reduced intra-model bias, and was **>7x cheaper**. | Directly backs Pattern 4's cross-family blind jury and informs our multi-family review architecture. |
-| `doi:10.1109/32.391380` | Porter, Votta, Basili, *Comparing detection methods for software requirements inspections: a replicated experiment* (*IEEE TSE*, Jun 1995) | Pattern 5 | Perspective/scenario-based inspection roles detected **~35% more defects** than general checklist or ad-hoc reviewers (checklists performed no better than ad-hoc). | Establishes why Pattern 5 assigns distinct orthogonal lenses rather than duplicating generic checklists. |
-| `arXiv:2308.07201` | Chan et al., *ChatEval: Towards Better LLM-based Evaluators through Multi-Agent Debate* (Aug 2023) | Pattern 5 | Multi-agent referee teams assigned distinct roles/personas outperformed single-agent judges and homogeneous-role teams in aligning with human judgment. | Extends the 1995 human inspection finding directly to LLM evaluation teams. |
+| `arXiv:2404.18796` | Verga et al., *Replacing Judges with Juries: Evaluating LLM Generations with a Panel of Diverse Models* (Cohere, Apr 2024) | Pattern 4 | Panel of diverse LLM judges (PoLL) across disjoint model families outperformed a single large judge, reduced intra-model bias, and was **>7x cheaper**. | Motivates testing diverse judges. The evaluation task differs from choosing an architecture. |
+| `doi:10.1109/32.391380` | Porter, Votta, Basili, *Comparing detection methods for software requirements inspections: a replicated experiment* (*IEEE TSE*, Jun 1995) | Pattern 5 | Perspective/scenario-based inspection roles detected **~35% more defects** than general checklist or ad-hoc reviewers (checklists performed no better than ad-hoc). | Motivates specialist perspectives. This is a human inspection result, not a measured agent review gain. |
+| `arXiv:2308.07201` | Chan et al., *ChatEval: Towards Better LLM-based Evaluators through Multi-Agent Debate* (Aug 2023) | Pattern 5 | Multi-agent referee teams assigned distinct roles/personas outperformed single-agent judges and homogeneous-role teams in aligning with human judgment. | The endpoint is alignment with human judgment. Code defect detection requires a separate test. |
 
 ---
 

@@ -222,16 +222,7 @@ class TestTier1Feature2PatternSelection(unittest.TestCase):
 
     def test_T1_F2_05_model_family_abstraction_and_fallback(self) -> None:
         text = self._read_guide()
-        families_found = sum(
-            1
-            for fam in ("gemini", "claude", "openai")
-            if re.search(r"\b" + fam + r"\b", text, re.IGNORECASE)
-        )
-        self.assertGreaterEqual(
-            families_found,
-            2,
-            "Pattern selection guide should discuss >= 2 distinct model families",
-        )
+        self.assertIn("antigravity-primitives.md", text)
         self.assertRegex(
             text,
             re.compile(r"(model[- ]family|family\s+role)", re.IGNORECASE),

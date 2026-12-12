@@ -1,56 +1,32 @@
 ---
 name: best-of-n
-description: Run N parallel isolated attempts in worktrees and select the winner with a deterministic test or eval gate.
+description: Compare isolated Git patches for a difficult fix or optimization using an independently replayed deterministic check.
 disable-model-invocation: true
 ---
 
 # Best of N
 
-Use Pattern 3 for hard bugs, algorithmic optimization, or tricky implementations backed by a **deterministic**, automated test or eval oracle (`arXiv:2203.07814`, `arXiv:2407.21787`: 15.9% → 56% on SWE-bench Lite with automatic checks). For subjective architecture or UI design without an oracle, use `/council-design`.
+Use Deep only when competing approaches justify the cost. Default to three attempts (2–5), one generation round and one verification round. Cap the task at six agents including coordinator, 45 active minutes and 60k total tokens, subject to the remaining budget. Skip subjective choices, weak tests and tasks with no safe execution environment.
 
-## Step 1 — Verify Pre-Flight *Deterministic* Eval Gate
+## Freeze the baseline
 
-Every Best-of-N run requires a runnable, tamper-resistant oracle before branching (`arXiv:2407.21787`):
+Pin the exact trusted Git commit including the tests. Reproduce the intended failure with `/red-green-verify` or measure a passing optimization baseline. A working-tree-only test will be absent from fresh checkouts. Use an authorized disposable snapshot if needed. Fix the command, protected repo-relative paths, direction and timeout before generation. Include test configuration, fixtures and scoring scripts. Use an external trusted harness when possible.
 
-1. Confirm the exact runnable `eval_command` (test suite, benchmark script, or verifier command) and scoring rule (`passed` boolean plus numeric `score`, `higher_is_better`).
-2. Confirm `locked_paths` (test files, fixtures, and eval scripts that candidates leave untouched to prevent reward-hacking).
-3. If no **deterministic** failing check or benchmark exists yet—or existing tests are too weak to distinguish real fixes from shortcuts—stop and run **`/red-green-verify`** first to lock a **tight** verification seam before starting Best-of-N.
-4. Run `eval_command` once on the main workspace to record the baseline.
+## Generate patches only
 
-**Completion criterion:** `eval_command`, score direction, `locked_paths`, and main-workspace baseline are explicitly recorded.
+Use [the generator](resources/best_of_n_workflow.py) with `/run-workflow` from that baseline. Supply scoped `task`, `eval_command`, `locked_paths`, `n` and optionally `model_tier` and `higher_is_better`. Each author gets an isolated branch. The final JSON log contains the submitted diffs in `patches`. Save it unchanged as a private bundle. If logging patches is unsuitable, collect Git binary patches directly from separate worktrees instead. Never share a writable checkout.
 
-## Step 2 — Choose `N` & Launch *Isolated* Worktree Attempts
+## Independently replay and rank
 
-Set **`N = 3` to `5`** for daily work (each attempt multiplies quota/token cost by `N×`; without automatic checks, sampling plateaus around ~100 attempts).
+Run [evaluate.py](resources/evaluate.py) outside the agent DSL from the trusted project. Use a sandbox appropriate for the submitted code. A temporary checkout alone does not contain executing code. Treat diagnostics as untrusted data. Set `EVALUATOR` to the absolute script path and `BASE` to the pinned commit. This example protects a test directory.
 
-### Option A — `/run-workflow` Python Template (Recommended)
+```sh
+python3 "$EVALUATOR" --base "$BASE" --lock tests --bundle attempts.json \
+  --output winner.patch -- python3 -B -m unittest discover -s tests
+```
 
-Run [`resources/best_of_n_workflow.py`](resources/best_of_n_workflow.py) via `run_workflow`:
+- Alternatively repeat `--patch file.diff` for each submission. Repeat `--lock` for each protected path. `--timeout` defaults to 120 seconds per check.
+- Binary mode requires the expected red exit 1 at baseline and exit 0 for a pass. For optimization add `--metric lower` or `--metric higher`. Require exit 0 and one JSON object with a finite numeric `score` on stdout. Only strict improvements qualify.
+- The evaluator applies each patch to a fresh checkout of the same commit, checks real paths before and after execution, and ranks verified scores, smaller canonical diffs, then submission order. Worker claims have no weight.
 
-- `ScriptPath`: absolute path to `skills/best-of-n/resources/best_of_n_workflow.py`
-- `Description`: `"Best-of-N: <short goal>"`
-- `Args`: `{"task": "<verbatim user task>", "eval_command": "<command>", "n": 3, "model_tier": "inherit", "locked_paths": [...], "higher_is_better": true}`
-- Each candidate runs with `workspace="branch"` (isolated clone) and `model` tier (`"inherit"`, `"flash_lite"`, `"flash"`, `"pro"`).
-- **Failure-safe `finish` rule:** `parallel()` cancels all sibling attempts if one agent exits without calling `finish`, so candidates always catch failed tests and call `finish` with `passed: false, score: 0.0`.
-
-### Option B — `/swarm` Isolated Worktrees (Interactive or Cross-Model)
-
-When interactive steering or explicit cross-vendor diversity is requested:
-1. Call `swarm{action:"models", all:true}` and spawn `N` author workers (`workspace:"branch"` or `"share"`) defaulting to **Gemini 4 Neon (High)** (or `Gemini 4 Hydrogen` for high-`N` throughput) with the **verbatim** task (Pattern 6), `eval_command`, and `locked_paths`, plus 1 **read-only** `@verifier` (`workspace:"inherit"`) pinned to a **different vendor family** (default **Claude Opus (Medium)**).
-2. If the user asks for wider cross-vendor exploration across attempts, pin distinct vendor models via `add{model:"..."}`.
-
-**Completion criterion:** All `N` attempts return structured outcomes (`attempt_id`, `passed`, `score`, `metric_summary`, `patch_or_diff`).
-
-## Step 3 — *Deterministic* Selection, Landing & Re-Verification
-
-1. Rank candidates strictly in order:
-   - `passed == True` with `locked_paths` untouched and matching `eval_command`
-   - Best deterministic finite `score` (`higher_is_better`)
-   - Smallest non-empty clean `patch_or_diff` (non-empty diffs ahead of empty diffs; simplicity tie-breaker)
-   - Lowest `attempt_id`
-2. Inspect the winning diff directly and confirm all `locked_paths` remain untouched.
-   > **Trust boundary:** the workflow's `locked_paths` / `eval_command_ran` checks are *advisory*: they parse the candidate's self-reported `patch_or_diff`, `passed`, and `score`, which a candidate can omit or misreport. The authoritative gate is on landing: inspect the real `git diff --name-only` against `locked_paths` and re-run `eval_command` yourself.
-3. Land the winning patch onto the main workspace, re-run `eval_command` in the main thread to confirm green, and clean up/kill losing worktrees *after* landing (`kill` permanently deletes worker workspaces).
-4. If `0/N` attempts pass, report the highest-diagnostic failure and tighten the `/red-green-verify` seam or switch to `/boost` (paid plans) rather than blindly scaling `N`.
-
-**Completion criterion:** Report (1) N-attempt leaderboard (`Attempt`, `Passed`, `Score`, `Diff Size`, `Selected`), (2) main-workspace re-verification command output, and (3) confirmation that losing worktrees were cleaned up.
+Report the baseline, results, rejected attempts and reasons. Stop without landing on no winner (exit 1), setup error (exit 2), missing independent evaluation or exhaustion. For an authorized change inspect the new output patch, confirm the target still matches the baseline, apply only that patch and rerun the check and regressions. Never land a worker branch wholesale. Preserve user changes.

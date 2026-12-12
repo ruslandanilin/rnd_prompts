@@ -359,16 +359,14 @@ class TestTier2Feature4Boundaries(unittest.TestCase):
                 re.compile(r"(model[- ]?famil|family\s+[abc])", re.IGNORECASE),
                 "prompts/{0} must define model-family role placeholders".format(fname),
             )
-            families = sum(
-                1
-                for fam in ("gemini", "claude", "openai")
-                if re.search(r"\b" + fam + r"\b", text, re.IGNORECASE)
-            )
-            self.assertGreaterEqual(
-                families,
-                2,
-                "prompts/{0} should not lock exclusively to a single model vendor".format(fname),
-            )
+
+        # All executable instructions must remain usable across model providers.
+        root = h.get_target_root()
+        for folder in ("prompts", "agents", "skills"):
+            for path in (root / folder).rglob("*.md"):
+                if path.name != "antigravity-primitives.md":
+                    self.assertNotRegex(path.read_text(), r"(?i)\b(gemini|claude|openai|neon|opus)\b", str(path))
+                    self.assertNotRegex(path.read_text(), r"(?i)(arxiv:|doi:10[.])", str(path))
 
     def test_T2_F4_04_goated_prompts_extractor_negative_history_guard(self) -> None:
         text = self._read_prompt("goated-prompts-extractor.md")

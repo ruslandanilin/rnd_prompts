@@ -1,53 +1,77 @@
-# Simplified Prompts Extract (X Article)
+# Short prompts
 
-Source: Google Cloud — *"5 agent orchestration patterns backed by research"* ([X post](https://x.com/googlecloud/status/2123428849262248255))
+Use one block with the task and its constraints. Use Light by default (one agent, one pass, 10 active minutes, 8k total tokens). For a builder and verifier use Standard (two agents, two passes, 25 minutes, 24k total tokens). Lanes, Best of N and council use Deep (up to six agents including coordinator, two passes, 45 minutes, 60k total tokens). Reserve time for checks. Respect tighter limits, report missing evidence and stop when the task or budget ends. See [effort and dispatch](../docs/pattern-selection-guide.md).
 
-> **Default `/swarm` Model Policy:** Call `swarm{action:"models", all:true}` first. Default routine lanes to **Gemini 4 Neon (High)**, use **Gemini 4 Neon (XHigh)** for architecture/design/security/reconciliation, and pin **Claude Opus (Medium)** (plus a **3rd vendor family** like OpenAI when available) for auxiliary cross-family review/verification. For Council, Review, and Deslop, opposing seats **must** use distinct vendor families.
-
-## 0. System Design First (Bonus)
+## Design
 
 ```text
-/plan /grill-me Design [SYSTEM / FEATURE] before writing any code. Inspect the existing codebase first, then interview me on architecture boundaries, data flow, key trade-offs, failure modes, and non-goals until no assumptions remain. Once we align, produce a concise system design and step-by-step plan with verification criteria.
+Design this before editing. Inspect the existing codebase first.
+Ask only questions whose answers materially change correctness, public
+contracts, architecture, cost or reversibility. Recommend an answer.
+Choose and state reversible defaults. Give the smallest plan, failure
+modes and verification criteria. Stop after one question round and a
+read-only plan. Mark unresolved critical decisions as blockers.
 ```
 
-## 1. Separate the Builder and the Verifier
-
-*(Optional: prepend `/swarm ` if you want the verifier on a different model.)*
+## Red-Green
 
 ```text
-Start one fresh subagent as a read-only verifier. Have it check whether this diff does what I asked for.
+Reproduce the requested behavior at a public boundary with an independent
+expected value. Show the command failing for the right reason before
+editing production code. Lock the check. Make the smallest change, reuse
+existing conventions and avoid speculative abstractions. Try a credible
+counterexample. Rerun the check and regressions without weakening tests.
+Report evidence and stop on verified green, a blocker or the budget limit.
 ```
 
-## 2. Split Work into Lanes
+## Separate builder and verifier
 
 ```text
-/swarm Start three subagents in parallel: one for the frontend in web/, one for the backend in api/, and one for docs in docs/. Each one edits only files in its own folder. When all three finish, check that the parts work together.
+Use one fresh read-only verifier on this diff. Pass relevant constraints,
+scope and locked checks. Try to disprove the fix with a counterexample.
+Run the checks directly and assess whether the tests would catch it.
+Separate confirmed failures from hypotheses. Report PASS, FAIL or BLOCKED
+with evidence. Stop after one pass. Disclose if only a self-check is possible.
 ```
 
-## 3. Best of N
+## Independent lanes
 
 ```text
-/swarm Run five subagents in parallel on Gemini 4 Hydrogen, each trying to optimize this in its own worktree. Score each attempt on the evals, pick the best one, and tell me the result.
+Agree on interfaces and assign one owner per disjoint path. Keep overlapping
+edits sequential. Share only relevant constraints. Integrate once and run
+the combined check. Report owners, evidence and unresolved conflicts. Stop
+after integration or at the budget limit.
 ```
 
-## 4. Council of Models
+## Best of N
 
 ```text
-/swarm Ask Gemini 4 Carbon, Gemini 4 Neon, and Claude Opus 5.5 each for one independent design. Have three fresh agents on Gemini 4 Carbon, Gemini 4 Neon, and Claude Opus 5.5 score the designs with model names hidden. Merge the best ideas into the winner.
+Compare three independent patches from isolated branches against one pinned
+commit. Freeze the protected checks, metric and direction first. Independently
+replay each patch in a fresh safe checkout and rerun the same command.
+Reject invalid, empty, protected-file or failing changes and require strict
+improvement for optimization. Ignore worker scores. Report the verified
+ranking or no winner. Apply only the verified patch when authorized, recheck
+once and stop. No automatic retries.
 ```
 
-## 5. Team of Reviewers
+## Council
 
 ```text
-/swarm Start four read-only reviewers in parallel for UX, code simplicity, edge cases, and security. Fix what they report, then repeat with fresh reviewers until all four approve.
+For this costly decision collect two isolated read-only proposals. Remove
+identifiers, shuffle and have two fresh judges score fit, simplicity,
+resilience and reversibility. Exclude constraint violations. Record votes
+before revealing authors. Choose one coherent design or report a tie.
+Stop after one round. Label any single-agent fallback honestly.
 ```
 
-## Bonus: Simplify & Collapse Complexity
+## Review and simplify
 
 ```text
-/swarm Check `swarm{action:"models", all:true}` and spin up 3 read-only agents strictly across distinct vendor families (`@architect` on Gemini 4 Neon XHigh, `@simplifier` on Claude Opus Medium, `@skeptic` on a 3rd vendor family if available—else Claude Opus Medium for general diffs or Neon XHigh for security-heavy diffs; fall back to fresh single-family threads only if 1 family exists) to explore if there is a way to simplify these changes, deslop them, or structure them in a more natural way, as well as reduce overwrought logic or tests. Ask what is awkward architecturally and where we can tree shake or collapse complexity.
-
-Phase 1: Have all 3 inspect the diff independently and post concise, `file:line`-backed proposals without anchoring on each other.
-Phase 2 (max 2 rounds): Have them `@mention` each other to push back hard—`@simplifier` challenges new indirection/abstractions, `@architect` challenges awkward coupling, and `@skeptic` challenges unsafe cuts, weakened tests, over-DRYing, and low-ROI churn. Every challenged point must end in concede, refine, or explicit dissent.
-Phase 3: Coordinate (via Gemini 4 Neon XHigh or 3rd vendor `@reconciler`) and report back (no edits yet) with: (1) Agreed high-ROI changes, (2) Ideas killed in push-back and why, and (3) Unresolved cross-family trade-offs for me to decide.
+Review this diff for correctness, unnecessary complexity, architectural
+fit, edge cases and test integrity. Cite a location, impact and minimal
+action per finding. No findings is valid. Reconcile by evidence and risk
+into Worth Doing Now, Defer or Skip. Preserve dissent and coverage.
+Stay read-only unless fixes were authorized. Apply only justified,
+authorized changes, verify once and stop. Two review rounds maximum.
 ```
